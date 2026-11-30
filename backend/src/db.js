@@ -1,7 +1,13 @@
+
 const mysql = require('mysql2/promise');
 
+// Determine which database to use
 const useCloudDatabase = process.env.DB_MODE === 'cloud';
 
+// Enable SSL only when DB_SSL is set to true
+const useSSL = process.env.DB_SSL === 'true';
+
+// Database configuration
 const databaseConfig = useCloudDatabase
   ? {
       host: process.env.CLOUD_DB_HOST,
@@ -9,7 +15,9 @@ const databaseConfig = useCloudDatabase
       user: process.env.CLOUD_DB_USER,
       password: process.env.CLOUD_DB_PASSWORD,
       database: process.env.CLOUD_DB_NAME,
-      ssl: {}
+
+      // Cloud database SSL configuration
+      ...(useSSL ? { ssl: {} } : {})
     }
   : {
       host: process.env.DB_HOST || '127.0.0.1',
@@ -19,6 +27,7 @@ const databaseConfig = useCloudDatabase
       database: process.env.DB_NAME || 'psm_db'
     };
 
+// Create MySQL connection pool
 const db = mysql.createPool({
   ...databaseConfig,
   waitForConnections: true,
