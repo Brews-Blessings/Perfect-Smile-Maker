@@ -1,94 +1,145 @@
+-- ============================================================
+-- Perfect Smile Maker (PSM)
+-- Reference and Configuration Data
+-- MySQL 8.0+
+--
+-- IMPORTANT:
+-- This file inserts reference/configuration data only.
+-- It does NOT insert patients, doctors, users, appointments,
+-- loyalty redemptions, or clinic closures.
+-- ============================================================
 
--- =====================================================================
--- PSM sample data for TESTING ONLY (all names/numbers are fake).
--- These are sample records, not real patient data.
--- Run AFTER schema.sql. Safe to run more than once: every insert checks
--- for an existing row first, so nothing is duplicated.
--- Insert order matters because of foreign keys:
--- patient, doctor, user -> appointment
--- IDs are looked up by name/phone/username, never hardcoded.
--- =====================================================================
+USE `psm_db`;
 
-USE psm_db;
+-- ------------------------------------------------------------
+-- 1. APPOINTMENT STATUSES
+-- ------------------------------------------------------------
 
--- PATIENTS (matched on phone number)
-INSERT INTO patient
-(full_name, birthday, address, occupation, civil_status, phone_number)
-SELECT t.full_name, t.birthday, t.address, t.occupation, t.civil_status, t.phone_number
-FROM (
-  SELECT 'Maria Santos' AS full_name, DATE '1995-03-12' AS birthday,
-         '123 Rizal St., Caloocan City' AS address, 'Teacher' AS occupation,
-         'Single' AS civil_status, '09171234501' AS phone_number
-  UNION ALL SELECT 'Juan Dela Cruz', DATE '1988-07-25', '45 Mabini Ave., Quezon City', 'Engineer', 'Married', '09171234502'
-  UNION ALL SELECT 'Ana Reyes', DATE '2001-11-02', '78 Bonifacio Rd., Manila', 'Student', 'Single', '09171234503'
-  UNION ALL SELECT 'Carlos Garcia', DATE '1979-01-18', '9 Luna St., Malabon City', 'Driver', 'Married', '09171234504'
-  UNION ALL SELECT 'Liza Mendoza', DATE '1992-09-30', '210 Aguinaldo Hwy., Pasay City', 'Nurse', 'Single', '09171234505'
-) AS t
-WHERE NOT EXISTS (
-  SELECT 1 FROM patient p WHERE p.phone_number = t.phone_number
-);
-
--- DOCTOR (matched on name)
--- The clinic has ONE doctor. Doctors cannot be added from the app
--- (no Manage Doctors process in the DFD), so the doctor is seeded here.
-INSERT INTO doctor (doctor_name)
-SELECT t.doctor_name
-FROM (
-  SELECT 'Dr. Angela M.' AS doctor_name
-) AS t
-WHERE NOT EXISTS (
-  SELECT 1 FROM doctor d WHERE d.doctor_name = t.doctor_name
-);
-
--- USERS (testing accounts only; username is UNIQUE)
--- On a re-run the existing row, including its password hash, is left as is.
-INSERT INTO `user` (full_name, role, username, password_hash)
+INSERT INTO `appointment_status`
+    (`status_name`, `description`, `is_final`, `occupies_slot`, `sort_order`)
 VALUES
-('Clinic Owner', 'Owner', 'owner01',
- '$2b$10$uhs1ay2BS8ay3.s22ysFp.i6NuQohmMJcccxwttpqeTPu9K544ctC'),
-('Clinic Reception', 'Receptionist', 'recep01',
- '$2b$10$OS4WH2e33eWn39hgGKiDgeAuzyMSFjepWRyEqNAP/NIggTkUMyJyq')
-ON DUPLICATE KEY UPDATE user_id = user_id;
+    ('Scheduled', 'Appointment is scheduled and occupies a clinic slot.', 0, 1, 1),
+    ('Completed', 'Appointment has been completed.', 1, 0, 2),
+    ('Cancelled', 'Appointment has been cancelled and no longer occupies a slot.', 1, 0, 3)
+ON DUPLICATE KEY UPDATE
+    `description` = VALUES(`description`),
+    `is_final` = VALUES(`is_final`),
+    `occupies_slot` = VALUES(`occupies_slot`),
+    `sort_order` = VALUES(`sort_order`);
 
--- APPOINTMENTS (one row per patient + procedure; looked up by phone,
--- doctor name and username)
--- Every appointment is with the clinic's only doctor, so each row uses its
--- own date and time (one doctor cannot be booked twice at the same time).
--- Statuses used: Pending, Confirmed, Completed, Cancelled, No-show
--- Online bookings start as Pending; walk-ins start as Confirmed.
-INSERT INTO appointment
-(patient_id, doctor_id, user_id, procedure_type, booking_type,
- appointment_datetime, appointment_status)
-SELECT p.patient_id, d.doctor_id, u.user_id,
-       t.procedure_type, t.booking_type, t.appt_dt, t.appt_status
-FROM (
-  SELECT '09171234501' AS phone, 'Dr. Angela M.' AS doctor, 'owner01' AS uname,
-         'Teeth Cleaning' AS procedure_type, 'Online' AS booking_type,
-         TIMESTAMP(CURDATE(), '09:00:00') AS appt_dt, 'Pending' AS appt_status
-  UNION ALL SELECT '09171234502', 'Dr. Angela M.', 'owner01', 'Tooth Extraction', 'Online',
-         TIMESTAMP(CURDATE(), '10:00:00'), 'Completed'
-  UNION ALL SELECT '09171234503', 'Dr. Angela M.', 'recep01', 'Dental Filling', 'Walk-in',
-         TIMESTAMP(CURDATE(), '11:00:00'), 'Confirmed'
-  UNION ALL SELECT '09171234504', 'Dr. Angela M.', 'recep01', 'Consultation', 'Walk-in',
-         TIMESTAMP(CURDATE(), '14:00:00'), 'Confirmed'
-  UNION ALL SELECT '09171234505', 'Dr. Angela M.', 'owner01', 'Braces Adjustment', 'Online',
-         DATE_ADD(TIMESTAMP(CURDATE(), '09:00:00'), INTERVAL 1 DAY), 'Confirmed'
-  UNION ALL SELECT '09171234501', 'Dr. Angela M.', 'owner01', 'Teeth Whitening', 'Online',
-         DATE_SUB(TIMESTAMP(CURDATE(), '15:00:00'), INTERVAL 1 DAY), 'Completed'
-  UNION ALL SELECT '09171234502', 'Dr. Angela M.', 'owner01', 'Root Canal', 'Online',
-         DATE_SUB(TIMESTAMP(CURDATE(), '10:00:00'), INTERVAL 1 DAY), 'No-show'
-  UNION ALL SELECT '09171234503', 'Dr. Angela M.', 'owner01', 'Dental Crown', 'Online',
-         DATE_ADD(TIMESTAMP(CURDATE(), '13:00:00'), INTERVAL 2 DAY), 'Cancelled'
-) AS t
-JOIN patient p ON p.phone_number = t.phone
-JOIN doctor  d ON d.doctor_name  = t.doctor
-JOIN `user`  u ON u.username     = t.uname
-WHERE NOT EXISTS (
-  SELECT 1 FROM appointment a
-  WHERE a.patient_id = p.patient_id AND a.procedure_type = t.procedure_type
-);
+-- ------------------------------------------------------------
+-- 2. ALLOWED APPOINTMENT STATUS TRANSITIONS
+-- ------------------------------------------------------------
 
--- 'Scheduled' is no longer a valid status. Convert any old rows to Confirmed.
-UPDATE appointment
-SET appointment_status = 'Confirmed'
-WHERE appointment_status = 'Scheduled';
+INSERT IGNORE INTO `status_transition`
+    (`from_status`, `to_status`)
+VALUES
+    ('Scheduled', 'Cancelled'),
+    ('Scheduled', 'Completed');
+
+-- ------------------------------------------------------------
+-- 3. CANCELLATION REASONS
+-- ------------------------------------------------------------
+
+INSERT INTO `cancellation_reason`
+    (`reason_name`, `is_active`, `is_no_show`, `sort_order`)
+VALUES
+    ('No-show', 1, 1, 1)
+ON DUPLICATE KEY UPDATE
+    `is_active` = VALUES(`is_active`),
+    `is_no_show` = VALUES(`is_no_show`),
+    `sort_order` = VALUES(`sort_order`);
+
+-- ------------------------------------------------------------
+-- 4. CLINIC OPERATING DAYS
+-- Monday = 1, Sunday = 7
+-- All days are initially configured as open.
+-- ------------------------------------------------------------
+
+INSERT INTO `clinic_operating_day`
+    (`day_of_week`, `day_name`, `is_open`)
+VALUES
+    (1, 'Monday', 1),
+    (2, 'Tuesday', 1),
+    (3, 'Wednesday', 1),
+    (4, 'Thursday', 1),
+    (5, 'Friday', 1),
+    (6, 'Saturday', 1),
+    (7, 'Sunday', 1)
+ON DUPLICATE KEY UPDATE
+    `day_name` = VALUES(`day_name`),
+    `is_open` = VALUES(`is_open`);
+
+-- ------------------------------------------------------------
+-- 5. CLINIC TIME SLOTS
+-- All listed time slots are initially active.
+-- ------------------------------------------------------------
+
+INSERT INTO `clinic_slot`
+    (`slot_time`, `is_active`)
+VALUES
+    ('09:00:00', 1),
+    ('10:00:00', 1),
+    ('10:30:00', 1),
+    ('11:00:00', 1),
+    ('13:00:00', 1),
+    ('14:00:00', 1),
+    ('15:00:00', 1)
+ON DUPLICATE KEY UPDATE
+    `is_active` = VALUES(`is_active`);
+
+-- ------------------------------------------------------------
+-- 6. SYSTEM SETTINGS
+-- updated_by is left NULL because no user account is seeded.
+-- ------------------------------------------------------------
+
+INSERT INTO `settings`
+    (`setting_key`, `setting_value`, `description`)
+VALUES
+    (
+        'appointment_duration_minutes',
+        '60',
+        'Default appointment duration in minutes (Owner-editable in Maintenance).'
+    ),
+    (
+        'booking_min_advance_hours',
+        '2',
+        'Minimum number of hours required before an appointment can be booked.'
+    ),
+    (
+        'cancellation_deadline_hours',
+        '3',
+        'Minimum number of hours before an appointment for permitted cancellation.'
+    ),
+    (
+        'clinic_closing_time',
+        '18:00',
+        'Configured clinic closing time.'
+    ),
+    (
+        'clinic_opening_time',
+        '09:00',
+        'Configured clinic opening time.'
+    ),
+    (
+        'clinic_timezone',
+        'Asia/Manila',
+        'Timezone used for clinic appointment dates and times.'
+    ),
+    (
+        'loyalty_min_visits_per_year',
+        '3',
+        'Minimum completed visits within a rolling 12-month period to qualify for a loyalty gift.'
+    ),
+    (
+        'retention_years',
+        '5',
+        'Maximum number of years a patient record is retained before it becomes eligible for archiving (Owner-editable in Maintenance).'
+    )
+ON DUPLICATE KEY UPDATE
+    `setting_value` = VALUES(`setting_value`),
+    `description` = VALUES(`description`);
+
+-- ============================================================
+-- END OF REFERENCE AND CONFIGURATION DATA
+-- ============================================================
