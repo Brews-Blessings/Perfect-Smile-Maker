@@ -1274,17 +1274,23 @@ VALUES (?, ?, ?);
 -- ---------------------------------------------------------------------
 
 -- Backend records relevant changes after a successful operation.
+-- Provide exactly one record identifier:
+--   * record_id for integer primary keys.
+--   * record_key for non-integer primary keys, stored as a canonical string.
+-- For composite primary keys, record_key stores a canonical JSON object
+-- with the primary-key column names and values.
 -- old_value and new_value contain relevant JSON change information.
 -- user_id comes from the authenticated session.
 INSERT INTO audit_log (
     user_id,
     table_name,
     record_id,
+    record_key,
     action,
     old_value,
     new_value
 )
-VALUES (?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 
 -- ---------------------------------------------------------------------
@@ -1300,6 +1306,7 @@ SELECT
     u.role AS actor_role,
     al.table_name,
     al.record_id,
+    al.record_key,
     al.action,
     al.old_value,
     al.new_value,
@@ -1322,6 +1329,7 @@ SELECT
     al.audit_id,
     al.table_name,
     al.record_id,
+    al.record_key,
     al.action,
     al.old_value,
     al.new_value,
