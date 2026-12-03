@@ -277,5 +277,58 @@ SELECT
 
 
 -- =====================================================================
+-- TEST 13: VERIFY AUDIT LOG IDENTIFIER COLUMNS AND INDEXES
+-- Expected: record_id and record_key both exist; both lookup indexes exist.
+-- =====================================================================
+
+SELECT
+    COLUMN_NAME,
+    IS_NULLABLE,
+    COLUMN_TYPE
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'audit_log'
+  AND COLUMN_NAME IN ('record_id', 'record_key')
+ORDER BY COLUMN_NAME;
+
+SELECT
+    INDEX_NAME,
+    GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS indexed_columns
+FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'audit_log'
+  AND INDEX_NAME IN ('idx_audit_record_id', 'idx_audit_record_key')
+GROUP BY INDEX_NAME
+ORDER BY INDEX_NAME;
+
+SELECT
+    CONSTRAINT_NAME,
+    CONSTRAINT_TYPE
+FROM information_schema.TABLE_CONSTRAINTS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'audit_log'
+  AND CONSTRAINT_NAME = 'chk_audit_record_identifier'
+  AND CONSTRAINT_TYPE = 'CHECK';
+
+
+-- =====================================================================
+-- TEST 14: CHECK AUDIT LOG RECORD IDENTIFIER CONSISTENCY
+-- Expected: 0 rows. Every audit event must have exactly one identifier.
+-- =====================================================================
+
+SELECT
+    audit_id,
+    table_name,
+    record_id,
+    record_key
+FROM audit_log
+WHERE NOT (
+    (record_id IS NOT NULL AND record_key IS NULL)
+    OR
+    (record_id IS NULL AND record_key IS NOT NULL AND record_key <> '')
+);
+
+
+-- =====================================================================
 -- END OF READ-ONLY DATABASE VALIDATION TESTS
 -- =====================================================================

@@ -86,7 +86,9 @@ VALUES
     ('14:00:00', 1),
     ('15:00:00', 1)
 ON DUPLICATE KEY UPDATE
-    `is_active` = VALUES(`is_active`);
+    `is_active` = VALUES(`is_active`),
+    `is_archived` = 0,
+    `archived_at` = NULL;
 
 -- ------------------------------------------------------------
 -- 6. SYSTEM SETTINGS
