@@ -5,5 +5,6 @@
    (and the places that call save()) with calls to your backend API.
    ========================================================================== */
 const KEY = 'psm_frontend_v1';
-function load() { try { return JSON.parse(localStorage.getItem(KEY)) || emptyDb(); } catch (e) { return emptyDb(); } }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { } }
+/* Doctors and Services now come from the API (js/core/api.js), so they are NOT kept in the browser. */
+function load() { let d; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } d = d || emptyDb(); d.doctors = []; d.services = []; return d; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...db, doctors: [], services: [] })); } catch (e) { } }

@@ -12,7 +12,7 @@ css/                            style.css · submodules.css
 js/
   main.js                       starts the app
   core/                         config.js (constants, date helpers) · defaults.js (empty data shape + default settings)
-                                storage.js (load / save — see below) · state.js · icons.js · domain.js
+                                api.js (backend calls) · storage.js (local data) · state.js · icons.js · domain.js
                                 modal.js · roles.js (role registry) · layout.js (sidebar, navigation, page header)
   utils/                        export.js (PDF / CSV / Excel) · xlsx.js
 screens/
@@ -35,11 +35,28 @@ screens/
 
 ## Connecting the database / backend
 
-- **All data access goes through `js/core/storage.js`** (`load()` and `save()`). Today it keeps the data in the browser's localStorage so the front-end runs by itself.
-  Replace these with calls to your API. `js/core/defaults.js` shows the shape of every record (users, doctors, services, patients, appointments, logs, redemptions, settings).
-- Every place that changes data calls `save()` and then re-draws, so those are the spots to turn into API calls (`saveAppointment`, `saveStatus`, `savePatientEdit`, `saveDoctor`, `saveService`, `saveNewAccount`, `saveAccount`, `saveLoyalty`, `saveRules`, `saveSchedule`, `log`).
-- Login (`screens/shared/login.js`) currently compares passwords in the browser. Replace it with server-side authentication; never store passwords in the front-end in production.
-- Role differences live in `screens/owner` and `screens/receptionist`; shared screens call `roleScreens()` (`js/core/roles.js`) for the parts that differ.
+**Connected to the API so far: Settings › Doctors and Settings › Services** (`js/core/api.js`).
+Everything else still uses the browser (`js/core/storage.js`, localStorage) until its endpoints exist.
+
+`js/core/api.js`
+- `API_BASE` is the backend URL (default `http://localhost:3000/api`; change it there, or set `window.PSM_API_BASE` before the script loads).
+- Every request sends `Authorization: Bearer <token>`. The token is read with `getAuthToken()` / saved with `setAuthToken()`. **Login is not connected yet**, so for testing run `setAuthToken('<token from the login endpoint>')` in the browser console, then sign in.
+- JSON is camelCase. Errors are `{ "message": "..." }` with a status code; the screens show that message.
+- The backend needs CORS enabled for the front-end's origin (for example `http://127.0.0.1:5500`) and for the `Authorization` header and the PUT / PATCH methods.
+
+| Screen | Endpoint | Who |
+|---|---|---|
+| Doctors, Services (list) | `GET /api/doctors` · `GET /api/services` | Owner + Receptionist |
+| Add | `POST /api/doctors` · `POST /api/services` | Owner |
+| Edit | `PUT /api/doctors/:id` · `PUT /api/services/:id` | Owner |
+| Activate / deactivate | `PATCH /api/doctors/:id/status` · `PATCH /api/services/:id/status` with `{ "active": true \| false }` | Owner |
+
+- Doctor: `{ id, name, phone, email, active }`. Service: `{ id, name, active }`. Ids are the database's numeric keys; the screens display them as `D-001` / `S-001`.
+- Doctors and services are loaded after login (`loadReferenceData()`) and reloaded after every change. They are not kept in localStorage.
+- The doctor photo was removed for now (no image column in the database).
+- The Activity Log is still local; `log()` calls stay until the log endpoints exist.
+
+**Still local (to connect next):** login, receptionist accounts, patients, appointments, clinic schedule, appointment settings, loyalty settings, activity log, reports. Replace `load()` / `save()` and the `save*` functions for each one as its endpoints are agreed. `js/core/defaults.js` shows the record shapes.
 
 ## Adding a sub-module
 

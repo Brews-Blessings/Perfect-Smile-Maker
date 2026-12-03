@@ -6,8 +6,8 @@
 function emptyDb() {
   return {
     users: [],            // { username, password, role: 'Owner' | 'Receptionist', name, email, phone, createdAt, active }
-    doctors: [],          // { id, name, phone, email, image, active }
-    services: [],         // { id, name, active }
+    doctors: [],          // loaded from the API: { id, name, phone, email, active }
+    services: [],         // loaded from the API: { id, name, active }
     patients: [],         // { id, name, birthday, phone, address, occupation, civil, registered, guardian? }
     appointments: [],     // { id, patientId, patientName, date, time, service, doctor, concern, status, source, createdBy }
     logs: [],             // { ts, date, user, role, action, detail, before, after }
