@@ -77,5 +77,6 @@ function birthdayIssue(b) { return b && b > today() ? 'Birthday cannot be in the
 function changesOf(before, after, labels) { return Object.keys(labels).filter(k => String(before[k] ?? '') !== String(after[k] ?? '')).map(k => ({ label: labels[k], from: before[k] ?? '', to: after[k] ?? '' })); }
 function changeText(list, side) { return list.map(c => `${c.label}: ${(side === 'from' ? c.from : c.to) || '—'}`).join(' · '); }
 
-/* doctor photo cell (Settings › Doctors, both roles) */
-function doctorPhoto(d) { return d.image ? `<img src="${d.image}" class="doctor-thumb" alt="Doctor photo">` : '<span class="doctor-thumb placeholder">👤</span>'; }
+/* the backend sends numeric ids; show them as D-001 / S-001 */
+const doctorCode = id => 'D-' + String(id).padStart(3, '0');
+const serviceCode = id => 'S-' + String(id).padStart(3, '0');

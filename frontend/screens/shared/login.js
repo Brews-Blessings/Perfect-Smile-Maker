@@ -31,4 +31,5 @@ function login(e) {
   if (!found) { document.getElementById('loginError').textContent = 'Invalid username or password, or the account is inactive.'; return; }
   user = found; view = 'appointments'; navOpen = NAV_CLOSED(); log('Login', 'Signed in'); render();
   showWelcomePopup();
+  loadReferenceData().then(renderPage);   // doctors + services from the API
 }

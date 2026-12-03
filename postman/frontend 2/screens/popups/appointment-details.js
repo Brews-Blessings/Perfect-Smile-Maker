@@ -1,0 +1,6 @@
+/* Pop-up: Appointment details (read-only; opened from calendar, lists and patient files) */
+/* Detail order follows the data design: ID · patient · doctor · created by · procedure · booking type · date & time · status */
+function viewAppointment(id, returnPatientId = null) {
+  const a = db.appointments.find(x => x.id === id), p = db.patients.find(x => x.id === a.patientId), g = p?.guardian;
+  showModal('Appointment details', `<div class="detail-list"><span>Appointment ID</span><b>${a.id}</b><span>Patient ID</span><b>${esc(a.patientId)}</b><span>Patient name</span><b>${esc(a.patientName)}</b><span>Doctor</span><b>${esc(a.doctor)}</b><span>Created / managed by</span><b>${esc(a.createdBy)}</b><span>Service (procedure)</span><b>${esc(a.service)}</b><span>Booking type</span><b>${esc(a.source || '—')}</b><span>Date &amp; time</span><b>${dateLabel(a.date)} · ${timeLabel(a.time)}</b><span>Status</span><b>${statusPill(a.status)}${a.status === 'No-Show' ? ' <span class="muted-small">(under Cancelled)</span>' : ''}${isLocked(a) ? ` <span class="locked-tag">${icon('lock', 13)} Locked — cannot be edited</span>` : ''}</b><span>Concern</span><b>${esc(a.concern || '—')}</b>${g ? `<span>Guardian</span><b>${esc(g.name)} (${esc(g.relationship)}) · ${esc(g.phone)}</b>` : ''}</div>`, '', '', returnPatientId ? () => viewPatient(returnPatientId) : null);
+}
