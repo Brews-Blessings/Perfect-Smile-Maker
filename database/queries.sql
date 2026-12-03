@@ -1279,6 +1279,10 @@ VALUES (?, ?, ?);
 --   * record_key for non-integer primary keys, stored as a canonical string.
 -- For composite primary keys, record_key stores a canonical JSON object
 -- with the primary-key column names and values.
+-- Examples:
+--   clinic_slot: record_id = NULL, record_key = '09:00:00'
+--   settings:    record_id = NULL, record_key = 'clinic_opening_time'
+--   patient:     record_id = patient_id, record_key = NULL
 -- old_value and new_value contain relevant JSON change information.
 -- user_id comes from the authenticated session.
 INSERT INTO audit_log (
