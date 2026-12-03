@@ -68,7 +68,7 @@ The application must enforce role permissions on the backend, not only by hiding
 - Owner and Receptionist permissions must follow the approved project requirements.
 - Only the Owner manages restricted maintenance and account-management functions.
 - Appointment status changes must follow the configured status transitions.
-- Loyalty progress counts completed appointments according to the approved rolling 12-month rule.
+- Loyalty redemption requires 10 completed appointments within a rolling 12-month period. Progress resets after a successful redemption.
 - Patient guardian information is required only when applicable, such as for minors. The backend must enforce the age-based rule.
 - Patient retention, archiving, restoration, and audit logging must be enforced by the backend.
 - The application must use numeric IDs for database relationships and consistently format display IDs in its interface, reports, and exports.

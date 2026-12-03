@@ -217,7 +217,7 @@ CREATE TABLE `doctor` (
 CREATE TABLE `loyalty_redemption` (
   `redemption_id` int NOT NULL AUTO_INCREMENT,
   `patient_id` int NOT NULL,
-  `visits_used` int NOT NULL DEFAULT '3',
+  `visits_used` int NOT NULL DEFAULT '10',
   `redeemed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `redeemed_by` int NOT NULL,
   PRIMARY KEY (`redemption_id`),
@@ -225,7 +225,7 @@ CREATE TABLE `loyalty_redemption` (
   KEY `idx_loyalty_redemption_redeemed_by` (`redeemed_by`),
   CONSTRAINT `fk_loyalty_redemption_patient` FOREIGN KEY (`patient_id`) REFERENCES `patient` (`patient_id`),
   CONSTRAINT `fk_loyalty_redemption_user` FOREIGN KEY (`redeemed_by`) REFERENCES `user` (`user_id`),
-  CONSTRAINT `chk_loyalty_redemption_visits` CHECK ((`visits_used` >= 3))
+  CONSTRAINT `chk_loyalty_redemption_visits` CHECK ((`visits_used` >= 10))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
