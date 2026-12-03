@@ -128,7 +128,7 @@ VALUES
     ),
     (
         'loyalty_min_visits_per_year',
-        '3',
+        '10',
         'Minimum completed visits within a rolling 12-month period to qualify for a loyalty gift.'
     ),
     (

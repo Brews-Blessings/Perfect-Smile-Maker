@@ -1061,8 +1061,8 @@ WHERE setting_key = ?;
 --   retention_years
 --
 -- Backend validates values and applies the correct business rules.
--- loyalty_min_visits_per_year must not be set below 3 while
--- loyalty_redemption enforces visits_used >= 3.
+-- loyalty_min_visits_per_year must not be set below 10 while
+-- loyalty_redemption enforces visits_used >= 10.
 -- Appointment duration is a general setting, not a per-service duration.
 -- Settings are configuration records, not ordinary archive-managed
 -- records.
