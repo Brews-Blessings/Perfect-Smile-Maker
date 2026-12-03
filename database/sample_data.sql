@@ -86,7 +86,9 @@ VALUES
     ('14:00:00', 1),
     ('15:00:00', 1)
 ON DUPLICATE KEY UPDATE
-    `is_active` = VALUES(`is_active`);
+    `is_active` = VALUES(`is_active`),
+    `is_archived` = 0,
+    `archived_at` = NULL;
 
 -- ------------------------------------------------------------
 -- 6. SYSTEM SETTINGS
@@ -128,7 +130,7 @@ VALUES
     ),
     (
         'loyalty_min_visits_per_year',
-        '3',
+        '10',
         'Minimum completed visits within a rolling 12-month period to qualify for a loyalty gift.'
     ),
     (

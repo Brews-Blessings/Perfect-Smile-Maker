@@ -86,8 +86,9 @@ CREATE TABLE `appointment_status` (
 CREATE TABLE `audit_log` (
   `audit_id` bigint NOT NULL AUTO_INCREMENT,
   `user_id` int DEFAULT NULL,
-  `table_name` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `record_id` int NOT NULL,
+  `table_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `record_id` int DEFAULT NULL,
+  `record_key` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
   `action` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `old_value` json DEFAULT NULL,
   `new_value` json DEFAULT NULL,
@@ -95,10 +96,12 @@ CREATE TABLE `audit_log` (
   `revoked_at` datetime DEFAULT NULL,
   `revoked_by` int DEFAULT NULL,
   PRIMARY KEY (`audit_id`),
-  KEY `idx_audit_record` (`table_name`,`record_id`),
+  KEY `idx_audit_record_id` (`table_name`,`record_id`),
+  KEY `idx_audit_record_key` (`table_name`,`record_key`),
   KEY `fk_audit_user` (`user_id`),
   KEY `fk_audit_revoked_by` (`revoked_by`),
   KEY `idx_audit_created_at` (`created_at`),
+  CONSTRAINT `chk_audit_record_identifier` CHECK (((`record_id` IS NOT NULL AND `record_key` IS NULL) OR (`record_id` IS NULL AND `record_key` IS NOT NULL AND `record_key` <> ''))),
   CONSTRAINT `fk_audit_revoked_by` FOREIGN KEY (`revoked_by`) REFERENCES `user` (`user_id`),
   CONSTRAINT `fk_audit_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -217,7 +220,7 @@ CREATE TABLE `doctor` (
 CREATE TABLE `loyalty_redemption` (
   `redemption_id` int NOT NULL AUTO_INCREMENT,
   `patient_id` int NOT NULL,
-  `visits_used` int NOT NULL DEFAULT '3',
+  `visits_used` int NOT NULL DEFAULT '10',
   `redeemed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `redeemed_by` int NOT NULL,
   PRIMARY KEY (`redemption_id`),
@@ -225,7 +228,7 @@ CREATE TABLE `loyalty_redemption` (
   KEY `idx_loyalty_redemption_redeemed_by` (`redeemed_by`),
   CONSTRAINT `fk_loyalty_redemption_patient` FOREIGN KEY (`patient_id`) REFERENCES `patient` (`patient_id`),
   CONSTRAINT `fk_loyalty_redemption_user` FOREIGN KEY (`redeemed_by`) REFERENCES `user` (`user_id`),
-  CONSTRAINT `chk_loyalty_redemption_visits` CHECK ((`visits_used` >= 3))
+  CONSTRAINT `chk_loyalty_redemption_visits` CHECK ((`visits_used` >= 10))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -326,6 +329,9 @@ CREATE TABLE `status_transition` (
 CREATE TABLE `user` (
   `user_id` int NOT NULL AUTO_INCREMENT,
   `full_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `email` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `phone_number` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `birthdate` date DEFAULT NULL,
   `role` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `username` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `password_hash` varchar(225) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,

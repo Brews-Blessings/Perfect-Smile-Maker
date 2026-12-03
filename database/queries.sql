@@ -1061,8 +1061,8 @@ WHERE setting_key = ?;
 --   retention_years
 --
 -- Backend validates values and applies the correct business rules.
--- loyalty_min_visits_per_year must not be set below 3 while
--- loyalty_redemption enforces visits_used >= 3.
+-- loyalty_min_visits_per_year must not be set below 10 while
+-- loyalty_redemption enforces visits_used >= 10.
 -- Appointment duration is a general setting, not a per-service duration.
 -- Settings are configuration records, not ordinary archive-managed
 -- records.
@@ -1274,17 +1274,27 @@ VALUES (?, ?, ?);
 -- ---------------------------------------------------------------------
 
 -- Backend records relevant changes after a successful operation.
+-- Provide exactly one record identifier:
+--   * record_id for integer primary keys.
+--   * record_key for non-integer primary keys, stored as a canonical string.
+-- For composite primary keys, record_key stores a canonical JSON object
+-- with the primary-key column names and values.
+-- Examples:
+--   clinic_slot: record_id = NULL, record_key = '09:00:00'
+--   settings:    record_id = NULL, record_key = 'clinic_opening_time'
+--   patient:     record_id = patient_id, record_key = NULL
 -- old_value and new_value contain relevant JSON change information.
 -- user_id comes from the authenticated session.
 INSERT INTO audit_log (
     user_id,
     table_name,
     record_id,
+    record_key,
     action,
     old_value,
     new_value
 )
-VALUES (?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 
 -- ---------------------------------------------------------------------
@@ -1300,6 +1310,7 @@ SELECT
     u.role AS actor_role,
     al.table_name,
     al.record_id,
+    al.record_key,
     al.action,
     al.old_value,
     al.new_value,
@@ -1322,6 +1333,7 @@ SELECT
     al.audit_id,
     al.table_name,
     al.record_id,
+    al.record_key,
     al.action,
     al.old_value,
     al.new_value,
