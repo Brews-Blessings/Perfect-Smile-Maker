@@ -86,8 +86,9 @@ CREATE TABLE `appointment_status` (
 CREATE TABLE `audit_log` (
   `audit_id` bigint NOT NULL AUTO_INCREMENT,
   `user_id` int DEFAULT NULL,
-  `table_name` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `record_id` int NOT NULL,
+  `table_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `record_id` int DEFAULT NULL,
+  `record_key` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
   `action` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `old_value` json DEFAULT NULL,
   `new_value` json DEFAULT NULL,
@@ -95,10 +96,12 @@ CREATE TABLE `audit_log` (
   `revoked_at` datetime DEFAULT NULL,
   `revoked_by` int DEFAULT NULL,
   PRIMARY KEY (`audit_id`),
-  KEY `idx_audit_record` (`table_name`,`record_id`),
+  KEY `idx_audit_record_id` (`table_name`,`record_id`),
+  KEY `idx_audit_record_key` (`table_name`,`record_key`),
   KEY `fk_audit_user` (`user_id`),
   KEY `fk_audit_revoked_by` (`revoked_by`),
   KEY `idx_audit_created_at` (`created_at`),
+  CONSTRAINT `chk_audit_record_identifier` CHECK (((`record_id` IS NOT NULL AND `record_key` IS NULL) OR (`record_id` IS NULL AND `record_key` IS NOT NULL AND `record_key` <> ''))),
   CONSTRAINT `fk_audit_revoked_by` FOREIGN KEY (`revoked_by`) REFERENCES `user` (`user_id`),
   CONSTRAINT `fk_audit_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
