@@ -301,6 +301,15 @@ WHERE TABLE_SCHEMA = DATABASE()
 GROUP BY INDEX_NAME
 ORDER BY INDEX_NAME;
 
+SELECT
+    CONSTRAINT_NAME,
+    CONSTRAINT_TYPE
+FROM information_schema.TABLE_CONSTRAINTS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'audit_log'
+  AND CONSTRAINT_NAME = 'chk_audit_record_identifier'
+  AND CONSTRAINT_TYPE = 'CHECK';
+
 
 -- =====================================================================
 -- TEST 14: CHECK AUDIT LOG RECORD IDENTIFIER CONSISTENCY
