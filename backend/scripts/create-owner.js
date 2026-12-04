@@ -162,7 +162,7 @@ if (!username || username.length > 50) {
       throw new Error('Password must be at least 12 characters.');
     }
 
-    if (password.length > 72) {
+    if (Buffer.byteLength(password, 'utf8') > 72) {
       throw new Error('Password must not exceed 72 bytes.');
     }
 

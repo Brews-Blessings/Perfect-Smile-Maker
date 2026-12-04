@@ -220,45 +220,52 @@ router.post(
       }
 
       // Password validation
-      if (password.length < 8) {
+      if (password.length < 12) {
         return res.status(400).json({
           success: false,
-          message: 'Password must be at least 8 characters.'
+          message: 'Password must be at least 12 characters.'
+        });
+      }
+
+      if (Buffer.byteLength(password, 'utf8') > 72) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password must not exceed 72 bytes.'
         });
       }
 
       // Required Philippine mobile number validation
-const cleanPhone = phoneNumber.trim();
+      const cleanPhone = phoneNumber.trim();
 
-if (!/^09\d{9}$/.test(cleanPhone)) {
-  return res.status(400).json({
-    success: false,
-    message: 'Phone number must be an 11-digit Philippine mobile number starting with 09.'
-  });
-}
+      if (!/^09\d{9}$/.test(cleanPhone)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Phone number must be an 11-digit Philippine mobile number starting with 09.'
+        });
+      }
 
       // Required birthdate validation
-if (
-  typeof birthdate !== 'string' ||
-  !/^\d{4}-\d{2}-\d{2}$/.test(birthdate)
-) {
-  return res.status(400).json({
-    success: false,
-    message: 'Birthdate is required and must use YYYY-MM-DD format.'
-  });
-}
+      if (
+        typeof birthdate !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(birthdate)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Birthdate is required and must use YYYY-MM-DD format.'
+        });
+      }
 
-const parsedDate = new Date(`${birthdate}T00:00:00Z`);
+      const parsedDate = new Date(`${birthdate}T00:00:00Z`);
 
-if (
-  Number.isNaN(parsedDate.getTime()) ||
-  parsedDate.toISOString().slice(0, 10) !== birthdate
-) {
-  return res.status(400).json({
-    success: false,
-    message: 'Please provide a valid birthdate.'
-  });
-}
+      if (
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== birthdate
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide a valid birthdate.'
+        });
+      }
 
 // Check minimum age of 18
 const manilaDate = new Intl.DateTimeFormat('en-CA', {
