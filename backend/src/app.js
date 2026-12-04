@@ -20,6 +20,7 @@ app.get('/api/health', (req, res) =>
 // API Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/doctors', require('./routes/doctors'));
+app.use('/api/services', require('./routes/services'));
 app.use('/api/slots', require('./routes/slots'));
 app.use('/api/patients', require('./routes/patients'));
 app.use('/api/dashboard', require('./routes/dashboard'));

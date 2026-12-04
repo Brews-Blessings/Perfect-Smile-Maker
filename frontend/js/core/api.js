@@ -103,6 +103,14 @@ const AuthAPI = {
   }
 };
 
+/* ---- Receptionist Accounts ---- */
+
+const ReceptionistsAPI = {
+  list: () => api('GET', '/auth/receptionists'),
+
+  create: body => api('POST', '/auth/receptionists', body)
+};
+
 /* ---- Response helpers ---- */
 
 function asList(r, key) {
