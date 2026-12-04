@@ -1,0 +1,39 @@
+/* ==========================================================================
+   Revision 10 — sidebar dropdowns for Reports and Settings sub-modules
+   ========================================================================== */
+.nav-list{flex:1;min-height:0;overflow-y:auto;margin:0 -6px;padding:0 6px}
+.nav-parent .chev{margin-left:auto;display:inline-flex;transition:transform .2s}
+.nav-parent .chev.open{transform:rotate(180deg)}
+.subnav{display:none;margin:2px 0 8px 20px;padding-left:10px;border-left:2px solid rgba(28,23,0,.22)}
+.subnav.open{display:block}
+.subnav-item{display:block;width:100%;text-align:left;padding:8px 12px;margin:1px 0;border-radius:8px;background:transparent;color:#33290a;font-weight:500;font-size:13.5px;transition:.15s}
+.subnav-item:hover{background:rgba(255,255,255,.45);color:#000}
+.subnav-item.active{background:#fff;color:#1c1700;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.subnav-item:focus-visible,.nav:focus-visible{outline:2px solid #1c1700;outline-offset:2px}
+.page-head p b{color:#1c1700}
+.panel+.panel{margin-top:18px}
+@media(max-width:720px){
+  .nav-list{display:block;overflow:visible;margin:0;padding:0}
+  .subnav{margin:4px 0;padding:0;border:0}.subnav.open{display:flex;flex-wrap:wrap;gap:4px}
+  .subnav-item{width:auto;padding:7px 10px;font-size:12.5px;background:rgba(255,255,255,.4)}
+  .nav-parent .chev{display:none}
+}
+@media print{.subnav{display:none!important}}
+
+/* ==========================================================================
+   Revision 11
+   ========================================================================== */
+.stat.noicon{padding-right:18px}                     /* report cards: no icons */
+.icon-btn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:none;color:var(--gold-d);transition:.15s;vertical-align:middle}
+.icon-btn:hover{background:var(--gold-l);color:#1c1700}
+.icon-btn:focus-visible{outline:2px solid #1c1700;outline-offset:1px}
+.spec-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}.spec-row input{flex:1}
+.donut-legend li.sub-li{padding-left:18px;font-size:13px;color:var(--muted)}
+.eq-line small{color:var(--muted);font-weight:500}
+.log-filters{align-items:flex-end;margin-bottom:10px}.log-filters .field{margin:0;min-width:160px}
+.log-ba{font-size:12.5px;max-width:280px;color:#3b3f48}
+.form-grid h3.sub.wide{margin:6px 0 0;padding-top:10px;border-top:1px solid #f3e1a2}
+.form-grid h3.sub.wide:first-of-type{border-top:0}
+.pill.Completed{white-space:nowrap}
+
+.log-filters .control{height:44px;box-sizing:border-box}

@@ -136,6 +136,6 @@ Insert the following screenshots in this section:
 
 ---
 
-**Project:** Perfect Smile Maker  
-**Module:** Backend — Holidays API  
+**Project:** Perfect Smile Maker
+**Module:** Backend — Holidays API
 **Local Server:** http://localhost:3000

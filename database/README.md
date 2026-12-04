@@ -1,90 +1,93 @@
-# Database - Perfect Smile Maker
+# Perfect Smile Maker - Database
 
-MySQL 8 (InnoDB, utf8mb4_unicode_ci) database for the PSM Appointment and File Tracking Web System.
-It follows the approved Phase 2 ERD and SDS Section III, and was checked against an export of the
-`psm_db` database (MySQL Server 8.0.44, 2026-11-16).
+MySQL 8 database for the Perfect Smile Maker (PSM) system.
 
-## Files
+The revised database schema contains 14 tables. It was validated separately using MySQL 8.0.44 before being prepared for the repository.
+
+## Database Files
+
 | File | Purpose |
 |---|---|
-| `schema.sql` | Creates the `psm_db` database, 4 tables, primary keys, foreign keys and indexes |
-| `sample_data.sql` | Fake test data (5 patients, 1 doctor, 2 users, 8 appointments). Safe to run more than once |
-| `queries.sql` | Reference queries for the backend, grouped by DFD process: login, appointments (key transaction, schedule check, status), patient files, search and filter |
-| `test_database.sql` | Tests for relationships, constraints and index count |
+| `schema.sql` | Creates the `psm_db` database, its 14 tables, keys, constraints, and indexes |
+| `migrations/20261203_audit_log_record_key.sql` | Upgrades an existing database's audit log to support non-integer record keys |
+| `sample_data.sql` | Inserts required reference and configuration data only |
+| `queries.sql` | Reference SQL queries for backend development |
+| `test_database.sql` | SQL checks for table structure, reference data, relationships, and constraints |
 
-## Create and populate the database
-Using MySQL Workbench: open each file and run it (lightning bolt), in this order:
-1. `schema.sql`
-2. `sample_data.sql` (safe to run again: it checks for existing rows first)
+## Database Setup
 
-Using the command line:
-```
+Make sure MySQL 8 is installed and running.
+
+Using the MySQL command line:
+
+```bash
 mysql -u root -p < database/schema.sql
-mysql -u root -p psm_db < database/sample_data.sql
+mysql -u root -p < database/sample_data.sql
 ```
-`schema.sql` is safe to re-run: it uses `IF NOT EXISTS` and does not drop or delete anything.
 
-## Tables (all lowercase)
-| Table | Columns |
+The schema creates the database named `psm_db`. For an existing database created from the previous schema, back it up and review `migrations/20261203_audit_log_record_key.sql` before applying that one-time migration. Do not re-import the full schema over an existing database.
+
+Do not publish the private database backup. The full backup contains database records and must remain private.
+
+## Database Tables
+
+The revised schema contains these 14 tables:
+
+| Table | Purpose |
 |---|---|
-| `patient` | patient_id (PK, INT), full_name VARCHAR(50), birthday DATE, address VARCHAR(100), occupation VARCHAR(50), civil_status VARCHAR(50), phone_number VARCHAR(20) |
-| `doctor` | doctor_id (PK, INT), doctor_name VARCHAR(50) |
-| `user` | user_id (PK, INT), full_name VARCHAR(50), role VARCHAR(50), username VARCHAR(50) UNIQUE, password_hash VARCHAR(225) |
-| `appointment` | appointment_id (PK, INT), patient_id (FK), doctor_id (FK), user_id (FK), procedure_type VARCHAR(50), booking_type VARCHAR(20), appointment_datetime DATETIME, appointment_status VARCHAR(20) |
+| `appointment` | Stores patient appointments and their assigned doctor, user, service or procedure, date, and status |
+| `appointment_status` | Defines the allowed appointment statuses and their behavior |
+| `audit_log` | Records actions and relevant changes made in the system |
+| `cancellation_reason` | Stores configurable appointment cancellation reasons |
+| `clinic_closure` | Stores special clinic closure dates |
+| `clinic_operating_day` | Defines the clinic's regular operating days |
+| `clinic_slot` | Stores available clinic time slots |
+| `doctor` | Stores doctor information and active/default status |
+| `loyalty_redemption` | Records patient loyalty reward redemptions |
+| `patient` | Stores patient information, guardian details, retention, active, and archive fields |
+| `service` | Stores the clinic's services and their active status |
+| `settings` | Stores configurable system and clinic settings |
+| `status_transition` | Defines permitted appointment status transitions |
+| `user` | Stores Owner and Receptionist accounts |
 
-All primary keys are `AUTO_INCREMENT`. The three foreign keys in `appointment` are `NOT NULL`;
-all other columns allow `NULL`. **`user` needs backticks in SQL:** `` `user` ``.
+## Important Database Conventions
 
-## Relationships (all one-to-many; all foreign keys are in `appointment`)
-| ERD name | Foreign key constraint | Links |
-|---|---|---|
-| Has | `fk_appt_patient` | `appointment.patient_id` -> `patient.patient_id` |
-| Assigned to | `fk_appt_doctor` | `appointment.doctor_id` -> `doctor.doctor_id` |
-| Create/Manage | `fk_appt_user` | `appointment.user_id` -> `user.user_id` |
+- Numeric primary keys and foreign keys are used internally for relationships.
+- Audit entries identify integer-keyed records with `record_id` and non-integer-keyed records with `record_key`. Exactly one must be populated. String keys are stored in their canonical textual form; composite keys use a canonical JSON object containing each key column and value. `record_key` uses a binary collation so identifiers differing only by letter case remain distinct.
+- Human-readable display IDs, such as `P-001` and `A-001`, are generated by the application. They are not separate database primary keys.
+- The clinic timezone is `Asia/Manila`.
+- Appointment statuses are maintained through `appointment_status` and permitted transitions through `status_transition`.
+- Appointment cancellation reasons are maintained through `cancellation_reason`.
+- Patient deactivation and archiving are separate operations.
+- Patient records must be archived according to the approved retention rules. Archiving does not mean permanently deleting the record.
+- Foreign keys use `NO ACTION` for deletion and update unless explicitly defined otherwise in the schema.
+- The database does not replace backend validation, authorization, or transaction handling.
 
-The foreign keys use MySQL's default behavior (no `ON DELETE` / `ON UPDATE` clause), so a patient,
-doctor or user that still has appointments cannot be deleted.
+## Approved Implementation Rules
 
-## Indexes (11 in total)
-| Table | Indexes |
-|---|---|
-| `appointment` | PRIMARY, `fk_appt_patient`, `fk_appt_doctor`, `fk_appt_user`, `idx_appt_datetime` |
-| `doctor` | PRIMARY |
-| `patient` | PRIMARY, `idx_patient_full_name`, `idx_patient_phone_number` |
-| `user` | PRIMARY, `username` (UNIQUE) |
+The application must enforce role permissions on the backend, not only by hiding frontend controls.
 
-## Traceability to the Phase 2 ERD and DFD
-**ERD -> database**
-| ERD | Database |
-|---|---|
-| Entities Patient, Appointment, doctor, USER | Tables `patient`, `appointment`, `doctor`, `user` |
-| Every attribute and type | Same column names and types (the ERD's `string` columns are `VARCHAR(50)` or `VARCHAR(20)`) |
-| Has / Assigned to / Create-Manage (one patient, doctor or user to many appointments) | Foreign keys `fk_appt_patient`, `fk_appt_doctor`, `fk_appt_user`, all `NOT NULL` in `appointment` |
+- Owner and Receptionist permissions must follow the approved project requirements.
+- Only the Owner manages restricted maintenance and account-management functions.
+- Appointment status changes must follow the configured status transitions.
+- Loyalty redemption requires 10 completed appointments within a rolling 12-month period. Progress resets after a successful redemption.
+- Patient guardian information is required only when applicable, such as for minors. The backend must enforce the age-based rule.
+- Patient retention, archiving, restoration, and audit logging must be enforced by the backend. Audit inserts must populate exactly one of `record_id` or `record_key`; use `record_key` for values such as `clinic_slot.slot_time` and `settings.setting_key`.
+- Re-running `sample_data.sql` restores seeded clinic slots by setting `is_archived = 0` and `archived_at = NULL`, while retaining the existing slot row.
+- The application must use numeric IDs for database relationships and consistently format display IDs in its interface, reports, and exports.
 
-**DFD -> database and queries**
-| DFD process | Data store D1 (Patient & Appointment Records) | Queries in `queries.sql` |
-|---|---|---|
-| 1.0 Manage Appointments (1.1 to 1.4) | `appointment`, with `patient`, `doctor`, `user` | key transaction, schedule check, status update, appointment lists, dashboard |
-| 2.0 Manage Patient Records (2.1 to 2.4) | `patient` | patient list, open patient file, update patient file |
-| 3.0 Search and Filter (3.1 to 3.3), Owner and Receptionist | `patient` (name, phone, civil status), `appointment` (date, status, booking type) | search and filter queries |
-| Login (supports all processes) | `user` | login lookup |
+## Validation and Testing
 
-## Value conventions
-- `user.role`: `Owner` or `Receptionist`
-- `appointment.booking_type`: `Online` or `Walk-in`
-- `appointment.appointment_status`: `Pending`, `Confirmed`, `Completed`, `Cancelled`, `No-show`
-  - Online bookings start as `Pending`; walk-ins start as `Confirmed`.
-  - Allowed changes: `Pending` -> `Confirmed` or `Cancelled`; `Confirmed` -> `Completed`, `Cancelled` or `No-show`. `Completed`, `Cancelled` and `No-show` are final.
-  - `Cancelled` and `No-show` free the time slot. `No Appointment` is a display label only and is never stored.
+The revised schema was imported into a separate validation database and verified to create all 14 tables successfully. The audit-log identifier constraint and indexes are included in the schema; `test_database.sql` includes metadata and consistency checks for them.
 
-## Notes for the backend
-- Database name: `psm_db`
-- `password_hash` in the sample data is a placeholder. Real passwords must be hashed with bcrypt by the backend.
-- Use parameterized queries (see `queries.sql`).
-- The clinic has one doctor (Dr. Angela M.), added by `sample_data.sql`. Doctors are read-only in the app, so there is no create-doctor endpoint.
-- Double-booking is not blocked by the database. The backend must check the slot inside a transaction and return HTTP 409 (see the key transaction in `queries.sql`).
-- `last_visit` and the latest status are worked out from `appointment` when a patient is read. They are not columns.
+Run `test_database.sql` against a test database after the reference data has been inserted. Review each test's expected result before using it.
 
-## Testing
-Run `test_database.sql` one statement at a time. Tests 3, 4 and 5 are supposed to fail with errors
-1452, 1062 and 1451. Test 6 should return 11 indexes.
+Do not run destructive test statements against production or the original database.
+
+## Integration Status
+
+The database schema and its validation are separate from application integration.
+
+Backend queries, API endpoints, validation, authorization, audit logging, and frontend integration must still be reviewed and updated to match this schema.
+
+The existing application code must not be assumed compatible until those integration checks and acceptance tests are completed.

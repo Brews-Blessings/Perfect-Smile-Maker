@@ -778,44 +778,24 @@ router.post(
       lockAcquired =
         Number(lockRows[0].acquired) === 1;
 
-      if (!lockAcquired) {
-        return fail(
-          res,
-          503,
-          'This doctor schedule is currently being booked. Please try again.'
-        );
-      }
+    if (!lockAcquired) {
+      return res.status(503).json({
+        success: false,
+        message: 'The selected time slot is busy. Please try again.'
+      });
+    }
 
-      // ========================================
-      // CHECK OVERLAPPING APPOINTMENTS
-      // ========================================
-
-      const [conflicts] = await conn.query(
-        `
-          SELECT a.appointment_id
-          FROM appointment a
-          INNER JOIN appointment_status s
-            ON s.status_name = a.appointment_status
-            AND s.occupies_slot = 1
-          WHERE a.doctor_id = ?
-            AND a.appointment_datetime < DATE_ADD(
-              ?,
-              INTERVAL ? MINUTE
-            )
-            AND DATE_ADD(
-              a.appointment_datetime,
-              INTERVAL ? MINUTE
-            ) > ?
-          LIMIT 1
-        `,
-        [
-          doctorId,
-          parsed.mysql,
-          duration,
-          duration,
-          parsed.mysql
-        ]
-      );
+    // Check for an existing active appointment
+    // Cancelled appointments do not occupy a slot.
+    const [conflicts] = await connection.query(
+      `SELECT appointment_id
+       FROM appointment
+       WHERE doctor_id = ?
+         AND appointment_datetime = ?
+         AND appointment_status <> 'Cancelled'
+       LIMIT 1`,
+      [doctorId, parsedDateTime.mysqlDateTime]
+    );
 
       if (conflicts.length) {
         return fail(
@@ -907,93 +887,37 @@ router.post(
 // ============================================
 // UPDATE APPOINTMENT STATUS
 // PATCH /api/appointments/:id/status
-// ============================================
+// Update appointment status (Owner only)
+// ==========================================
 
 router.patch(
   '/:id/status',
   authenticateToken,
   authorizeRoles('owner', 'receptionist'),
   async (req, res) => {
-    const appointmentId = Number(req.params.id);
-
-    const nextStatus = req.body.appointment_status;
-
-    const reasonId =
-      req.body.cancellation_reason_id == null ||
-      req.body.cancellation_reason_id === ''
-        ? null
-        : Number(req.body.cancellation_reason_id);
-
-    if (
-      !Number.isInteger(appointmentId) ||
-      appointmentId < 1
-    ) {
-      return fail(
-        res,
-        400,
-        'Invalid appointment ID.'
-      );
-    }
-
-    if (
-      !['Scheduled', 'Completed', 'Cancelled'].includes(nextStatus)
-    ) {
-      return fail(
-        res,
-        400,
-        'Status must be Scheduled, Completed, or Cancelled.'
-      );
-    }
-
-    if (
-      nextStatus === 'Cancelled' &&
-      (
-        !Number.isInteger(reasonId) ||
-        reasonId < 1
-      )
-    ) {
-      return fail(
-        res,
-        400,
-        'A cancellation reason is required.'
-      );
-    }
-
-    if (
-      nextStatus !== 'Cancelled' &&
-      reasonId !== null
-    ) {
-      return fail(
-        res,
-        400,
-        'Cancellation reason is only allowed for cancelled appointments.'
-      );
-    }
-
-    let conn;
-
     try {
-      conn = await db.getConnection();
+      const appointmentId = Number(req.params.id);
+      const { appointment_status } = req.body;
 
-      await conn.beginTransaction();
+      // Validate appointment ID
+      if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid appointment ID.'
+        });
+      }
 
-      // ========================================
-      // GET CURRENT APPOINTMENT
-      // ========================================
+      // Validate appointment status
+      if (!ALLOWED_STATUSES.includes(appointment_status)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid appointment status.'
+        });
+      }
 
-      const [currentRows] = await conn.query(
-        `
-          SELECT
-            appointment_id,
-            appointment_status,
-            DATE_FORMAT(
-              appointment_datetime,
-              '%Y-%m-%d %H:%i:%s'
-            ) AS appointment_datetime
-          FROM appointment
-          WHERE appointment_id = ?
-          FOR UPDATE
-        `,
+      // Check if appointment exists
+      const [existing] = await db.query(
+        'SELECT appointment_id FROM appointment WHERE appointment_id = ?',
         [appointmentId]
       );
 

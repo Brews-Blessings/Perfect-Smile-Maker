@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="assets/logo.png"><title>Perfect Smile Maker | Clinic Management</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/submodules.css">
+</head>
+<body>
+  <div id="app"><div class="loading">Perfect Smile Maker</div></div>
+
+  <!-- Plain scripts (no build step) so index.html works by double-click. Order matters: top to bottom. -->
+
+  <!-- js/core: constants, empty data shape, storage, state, helpers, layout -->
+  <script src="js/core/config.js"></script>
+  <script src="js/core/defaults.js"></script>
+  <script src="js/core/storage.js"></script>
+  <script src="js/core/api.js"></script>
+  <script src="js/core/state.js"></script>
+  <script src="js/core/icons.js"></script>
+  <script src="js/core/domain.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/roles.js"></script>
+  <script src="js/core/layout.js"></script>
+
+  <!-- js/utils -->
+  <script src="js/utils/xlsx.js"></script>
+  <script src="js/utils/export.js"></script>
+
+  <!-- screens/popups -->
+  <script src="screens/popups/welcome.js"></script>
+  <script src="screens/popups/logout.js"></script>
+  <script src="screens/popups/appointment-details.js"></script>
+  <script src="screens/popups/manage-status.js"></script>
+  <script src="screens/popups/patient-file.js"></script>
+  <script src="screens/popups/edit-patient.js"></script>
+  <script src="screens/popups/receptionist-account.js"></script>
+  <script src="screens/popups/doctor-form.js"></script>
+  <script src="screens/popups/service-form.js"></script>
+
+  <!-- screens/shared: screens that look the same for Owner and Receptionist -->
+  <script src="screens/shared/login.js"></script>
+  <script src="screens/shared/appointments.js"></script>
+  <script src="screens/shared/booking.js"></script>
+  <script src="screens/shared/patient-records/patient-records.js"></script>
+  <script src="screens/shared/patient-records/new-patients.js"></script>
+  <script src="screens/shared/patient-records/existing-patients.js"></script>
+  <script src="screens/shared/reports/reports.js"></script>
+  <script src="screens/shared/reports/appointments-report.js"></script>
+  <script src="screens/shared/reports/patients-report.js"></script>
+  <script src="screens/shared/reports/services-report.js"></script>
+  <script src="screens/shared/reports/loyalty-report.js"></script>
+  <script src="screens/shared/settings-hub.js"></script>
+  <script src="screens/shared/account-panel.js"></script>
+
+  <!-- screens/owner -->
+  <script src="screens/owner/appointments.js"></script>
+  <script src="screens/owner/booking-management.js"></script>
+  <script src="screens/owner/patient-records.js"></script>
+  <script src="screens/owner/settings/account.js"></script>
+  <script src="screens/owner/settings/doctors.js"></script>
+  <script src="screens/owner/settings/services.js"></script>
+  <script src="screens/owner/settings/clinic-schedule.js"></script>
+  <script src="screens/owner/settings/appointment-settings.js"></script>
+  <script src="screens/owner/settings/loyalty-settings.js"></script>
+  <script src="screens/owner/settings/activity-log.js"></script>
+
+  <!-- screens/receptionist -->
+  <script src="screens/receptionist/appointments.js"></script>
+  <script src="screens/receptionist/walk-in-patient.js"></script>
+  <script src="screens/receptionist/patient-records.js"></script>
+  <script src="screens/receptionist/settings/account.js"></script>
+  <script src="screens/receptionist/settings/doctors.js"></script>
+  <script src="screens/receptionist/settings/services.js"></script>
+  <script src="screens/receptionist/settings/clinic-schedule.js"></script>
+  <script src="screens/receptionist/settings/appointment-settings.js"></script>
+  <script src="screens/receptionist/settings/loyalty-settings.js"></script>
+  <script src="screens/receptionist/settings/activity-log.js"></script>
+
+  <!-- start the app -->
+  <script src="js/main.js"></script>
+</body>
+</html>
