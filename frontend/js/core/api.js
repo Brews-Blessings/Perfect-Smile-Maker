@@ -86,7 +86,110 @@ async function loadDoctors() {
 async function loadServices() {
   db.services = asList(await ServicesAPI.list(), 'services').map(s => ({ id: s.id, name: s.name || '', active: isActiveFlag(s.is_active ?? s.active) }));
 }
+/* ---- Settings ---- */
+const SettingsAPI = {
+  get: () => api('GET', '/settings'),
+  update: settings => api('PUT', '/settings', { settings }),
+  logs: () => api('GET', '/settings/logs')
+};
+
+/* Load saved Settings from the backend. */
+async function loadSettings() {
+  const response = await SettingsAPI.get();
+  const settings = response?.data?.settings;
+
+  if (!settings) {
+    throw new Error('The backend did not return the clinic settings.');
+  }
+
+  db.settings = {
+    ...db.settings,
+    ...settings,
+    loyalty: {
+      ...db.settings.loyalty,
+      ...settings.loyalty
+    }
+  };
+
+  save();
+  return db.settings;
+}
+
+/* Load audit records from the backend. */
+async function loadSettingsLogs() {
+  const response = await SettingsAPI.logs();
+  const rows = response?.data?.logs;
+
+  if (!Array.isArray(rows)) {
+    throw new Error('The backend did not return the activity logs.');
+  }
+
+  db.logs = rows.map(row => ({
+    id: row.id,
+    ts: row.ts,
+    date: row.ts ? new Date(row.ts).toLocaleString() : '',
+    user: row.user || 'System',
+    role: row.role || '',
+    action: row.action || '',
+    detail: row.detail || '',
+    before: row.before ?? '',
+    after: row.after ?? ''
+  }));
+
+  return db.logs;
+}
+
+/* Save Settings to MySQL and refresh the local copy. */
+async function updateSettingsOnServer(settings) {
+  const response = await SettingsAPI.update(settings);
+  const savedSettings = response?.data?.settings;
+
+  if (!savedSettings) {
+    throw new Error('The backend did not return the saved settings.');
+  }
+
+  db.settings = {
+    ...db.settings,
+    ...savedSettings,
+    loyalty: {
+      ...db.settings.loyalty,
+      ...savedSettings.loyalty
+    }
+  };
+
+  save();
+
+  try {
+    await loadSettingsLogs();
+  } catch (error) {
+    console.warn(
+      'Settings saved, but activity logs could not be refreshed:',
+      error
+    );
+  }
+
+  return db.settings;
+}
+
+/* ---- Load reference data ---- */
 async function loadReferenceData() {
-  try { await Promise.all([loadDoctors(), loadServices()]); }
-  catch (err) { toast(err.message, 'err'); }
+  const requests = [
+    loadDoctors(),
+    loadServices(),
+    loadSettings()
+  ];
+
+  // Activity Logs are accessible to the Owner only.
+  if (isOwner()) {
+    requests.push(loadSettingsLogs());
+  }
+
+  // Keep each request independent.
+  const results = await Promise.allSettled(requests);
+
+  results.forEach(result => {
+    if (result.status === 'rejected') {
+      toast(result.reason?.message || 'A startup request failed.', 'err');
+    }
+  });
 }
