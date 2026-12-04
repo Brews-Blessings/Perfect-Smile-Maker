@@ -1,56 +1,339 @@
+'use strict';
 
 const router = require('express').Router();
 const db = require('../db');
-const { authenticateToken } = require('../middleware/auth');
+const {
+  authenticateToken,
+  authorizeRoles
+} = require('../middleware/auth');
+
+function getUserId(req) {
+  return Number(
+    req.user.userId ||
+    req.user.user_id ||
+    req.user.id
+  );
+}
+
+function sendError(res, status, message) {
+  return res.status(status).json({
+    success: false,
+    message
+  });
+}
+
+function cleanOptional(value) {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+
+  return typeof value === 'string' ? value.trim() : value;
+}
+
+function validDate(value) {
+  if (value === null || value === undefined || value === '') {
+    return true;
+  }
+
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+
+  return !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value;
+}
+
+function validatePatient(data) {
+  const name = cleanOptional(data.name ?? data.full_name);
+  const phone = cleanOptional(data.phone ?? data.phone_number);
+
+  const birthday = cleanOptional(data.birthday);
+  const address = cleanOptional(data.address);
+  const occupation = cleanOptional(data.occupation);
+  const civilStatus = cleanOptional(
+    data.civilStatus ?? data.civil_status
+  );
+
+  const guardianName = cleanOptional(data.guardian_full_name);
+  const guardianRelationship = cleanOptional(
+    data.guardian_relationship
+  );
+  const guardianContact = cleanOptional(
+    data.guardian_contact_number
+  );
+
+  if (!name || typeof name !== 'string') {
+    return {
+      error: 'Patient full name is required.'
+    };
+  }
+
+  if (name.length > 50) {
+    return {
+      error: 'Patient full name must not exceed 50 characters.'
+    };
+  }
+
+  if (phone !== null && typeof phone !== 'string') {
+    return {
+      error: 'Invalid phone number.'
+    };
+  }
+
+  if (phone && phone.length > 20) {
+    return {
+      error: 'Phone number must not exceed 20 characters.'
+    };
+  }
+
+  if (!validDate(birthday)) {
+    return {
+      error: 'Birthday must use YYYY-MM-DD format.'
+    };
+  }
+
+  if (address && address.length > 100) {
+    return {
+      error: 'Address must not exceed 100 characters.'
+    };
+  }
+
+  if (occupation && occupation.length > 50) {
+    return {
+      error: 'Occupation must not exceed 50 characters.'
+    };
+  }
+
+  if (civilStatus && civilStatus.length > 50) {
+    return {
+      error: 'Civil status must not exceed 50 characters.'
+    };
+  }
+
+  if (
+    guardianName &&
+    guardianName.length > 100
+  ) {
+    return {
+      error: 'Guardian name must not exceed 100 characters.'
+    };
+  }
+
+  if (
+    guardianRelationship &&
+    guardianRelationship.length > 50
+  ) {
+    return {
+      error: 'Guardian relationship must not exceed 50 characters.'
+    };
+  }
+
+  if (
+    guardianContact &&
+    guardianContact.length > 20
+  ) {
+    return {
+      error: 'Guardian contact number must not exceed 20 characters.'
+    };
+  }
+
+  const guardianFields = [
+    guardianName,
+    guardianRelationship,
+    guardianContact
+  ];
+
+  const guardianProvided = guardianFields.filter(
+    value => value !== null
+  ).length;
+
+  if (guardianProvided !== 0 && guardianProvided !== 3) {
+    return {
+      error: 'Please provide all guardian details: name, relationship, and contact number.'
+    };
+  }
+
+  return {
+    value: {
+      full_name: name,
+      phone_number: phone,
+      birthday,
+      address,
+      occupation,
+      civil_status: civilStatus,
+      guardian_full_name: guardianName,
+      guardian_relationship: guardianRelationship,
+      guardian_contact_number: guardianContact
+    }
+  };
+}
 
 
 // ============================================
 // GET /api/patients
-// Retrieve all registered patients
+// Retrieve active patient records
 // ============================================
 
-router.get('/', authenticateToken, async (req, res) => {
-  try {
-    const [rows] = await db.query(`
-      SELECT
-        patient_id,
-        full_name,
-        phone_number,
-        birthday,
-        address,
-        occupation,
-        civil_status
-      FROM patient
-      ORDER BY patient_id DESC
-    `);
+router.get(
+  '/',
+  authenticateToken,
+  authorizeRoles('owner', 'receptionist'),
+  async (req, res) => {
+    try {
+      const includeArchived =
+        String(req.query.include_archived).toLowerCase() === 'true';
 
-    const patients = rows.map(patient => ({
-      patient_id: patient.patient_id,
-      name: patient.full_name,
-      phone: patient.phone_number,
-      birth: patient.birthday,
-      address: patient.address,
-      occupation: patient.occupation,
-      civilStatus: patient.civil_status,
-      last: '—',
-      status: 'No Appointment'
-    }));
+      const conditions = [];
 
-    return res.status(200).json({
-      success: true,
-      message: 'Patient records retrieved successfully.',
-      data: patients
-    });
+      if (includeArchived) {
+        conditions.push('p.is_archived = 1');
+      } else {
+        conditions.push('p.is_active = 1');
+        conditions.push('p.is_archived = 0');
+      }
 
-  } catch (error) {
-    console.error('Patient retrieval error:', error);
+      const [rows] = await db.query(
+        `
+        SELECT
+          p.patient_id,
+          p.full_name,
+          p.phone_number,
+          p.birthday,
+          p.address,
+          p.occupation,
+          p.civil_status,
+          p.guardian_full_name,
+          p.guardian_relationship,
+          p.guardian_contact_number,
+          p.retention_until,
+          p.is_active,
+          p.is_archived,
+          p.created_at,
+          p.updated_at,
 
-    return res.status(500).json({
-      success: false,
-      message: 'Unable to retrieve patient records.'
-    });
+          latest.appointment_datetime AS last_appointment,
+          latest.appointment_status AS last_appointment_status
+
+        FROM patient p
+
+        LEFT JOIN (
+          SELECT
+            a.patient_id,
+            a.appointment_datetime,
+            a.appointment_status
+          FROM appointment a
+          INNER JOIN (
+            SELECT
+              patient_id,
+              MAX(appointment_datetime) AS latest_datetime
+            FROM appointment
+            GROUP BY patient_id
+          ) latest_date
+            ON latest_date.patient_id = a.patient_id
+            AND latest_date.latest_datetime = a.appointment_datetime
+        ) latest
+          ON latest.patient_id = p.patient_id
+
+        WHERE ${conditions.join(' AND ')}
+
+        ORDER BY p.patient_id DESC
+        `
+      );
+
+      const patients = rows.map(patient => ({
+        ...patient,
+        name: patient.full_name,
+        phone: patient.phone_number,
+        birth: patient.birthday,
+        civilStatus: patient.civil_status,
+        last: patient.last_appointment || null,
+        status: patient.last_appointment_status || 'No Appointment'
+      }));
+
+      return res.status(200).json({
+        success: true,
+        message: 'Patient records retrieved successfully.',
+        data: patients
+      });
+
+    } catch (error) {
+      console.error('Patient retrieval error:', error);
+
+      return sendError(
+        res,
+        500,
+        'Unable to retrieve patient records.'
+      );
+    }
   }
-});
+);
+
+
+// ============================================
+// GET /api/patients/:id
+// Retrieve one patient
+// ============================================
+
+router.get(
+  '/:id',
+  authenticateToken,
+  authorizeRoles('owner', 'receptionist'),
+  async (req, res) => {
+    try {
+      const patientId = Number(req.params.id);
+
+      if (!Number.isInteger(patientId) || patientId < 1) {
+        return sendError(res, 400, 'Invalid patient ID.');
+      }
+
+      const [rows] = await db.query(
+        `
+        SELECT
+          patient_id,
+          full_name,
+          birthday,
+          address,
+          occupation,
+          civil_status,
+          phone_number,
+          guardian_full_name,
+          guardian_relationship,
+          guardian_contact_number,
+          retention_until,
+          is_active,
+          is_archived,
+          created_at,
+          updated_at
+        FROM patient
+        WHERE patient_id = ?
+        LIMIT 1
+        `,
+        [patientId]
+      );
+
+      if (!rows.length) {
+        return sendError(res, 404, 'Patient not found.');
+      }
+
+      return res.json({
+        success: true,
+        message: 'Patient retrieved successfully.',
+        data: rows[0]
+      });
+
+    } catch (error) {
+      console.error('Patient details error:', error);
+
+      return sendError(
+        res,
+        500,
+        'Unable to retrieve patient information.'
+      );
+    }
+  }
+);
 
 
 // ============================================
@@ -58,261 +341,343 @@ router.get('/', authenticateToken, async (req, res) => {
 // Find existing patient or register new patient
 // ============================================
 
-router.post('/', authenticateToken, async (req, res) => {
-  console.log('[PATIENT POST] Route reached');
+router.post(
+  '/',
+  authenticateToken,
+  authorizeRoles('owner', 'receptionist'),
+  async (req, res) => {
+    try {
+      const validation = validatePatient(req.body);
 
-  try {
-    const { name, phone, birthday, address } = req.body;
+      if (validation.error) {
+        return sendError(res, 400, validation.error);
+      }
 
-    // Validate required fields
+      const patient = validation.value;
+      const userId = getUserId(req);
 
-    if (
-      typeof name !== 'string' ||
-      !name.trim() ||
-      typeof phone !== 'string' ||
-      !phone.trim()
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Full name and phone number are required.'
-      });
-    }
+      if (!Number.isInteger(userId) || userId < 1) {
+        return sendError(
+          res,
+          401,
+          'Unable to identify the logged-in user.'
+        );
+      }
 
-    const fullName = name.trim();
-    const phoneNumber = phone.trim();
+      // Find an existing active patient using name and phone.
+      if (patient.phone_number) {
+        const [existing] = await db.query(
+          `
+          SELECT patient_id
+          FROM patient
+          WHERE LOWER(TRIM(full_name)) = LOWER(?)
+            AND phone_number = ?
+            AND is_active = 1
+            AND is_archived = 0
+          LIMIT 1
+          `,
+          [
+            patient.full_name,
+            patient.phone_number
+          ]
+        );
 
-    // Check existing patient
+        if (existing.length) {
+          return res.status(200).json({
+            success: true,
+            message: 'Existing patient found.',
+            data: {
+              patient_id: existing[0].patient_id,
+              ...patient
+            },
+            existing: true
+          });
+        }
+      }
 
-    const [existingPatients] = await db.query(
-      `SELECT
-        patient_id,
-        full_name,
-        phone_number,
-        birthday,
-        address,
-        occupation,
-        civil_status
-       FROM patient
-       WHERE LOWER(TRIM(full_name)) = LOWER(?)
-       AND phone_number = ?
-       LIMIT 1`,
-      [fullName, phoneNumber]
-    );
+      const [result] = await db.query(
+        `
+        INSERT INTO patient (
+          full_name,
+          phone_number,
+          birthday,
+          address,
+          occupation,
+          civil_status,
+          guardian_full_name,
+          guardian_relationship,
+          guardian_contact_number,
+          created_by
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+        [
+          patient.full_name,
+          patient.phone_number,
+          patient.birthday,
+          patient.address,
+          patient.occupation,
+          patient.civil_status,
+          patient.guardian_full_name,
+          patient.guardian_relationship,
+          patient.guardian_contact_number,
+          userId
+        ]
+      );
 
-    if (existingPatients.length > 0) {
-      const patient = existingPatients[0];
-
-      console.log('[PATIENT POST] Existing patient found:', patient.patient_id);
-
-      return res.status(200).json({
+      return res.status(201).json({
         success: true,
-        message: 'Existing patient found.',
+        message: 'Patient registered successfully.',
         data: {
-          patient_id: patient.patient_id,
-          full_name: patient.full_name,
-          phone_number: patient.phone_number,
-          birthday: patient.birthday,
-          address: patient.address,
-          occupation: patient.occupation,
-          civil_status: patient.civil_status
+          patient_id: result.insertId,
+          ...patient,
+          is_active: 1,
+          is_archived: 0
         },
-        existing: true
+        existing: false
       });
+
+    } catch (error) {
+      console.error('Patient registration error:', error);
+
+      return sendError(
+        res,
+        500,
+        'Unable to register patient.'
+      );
     }
-
-    // Register new patient
-
-    const [result] = await db.query(
-      `INSERT INTO patient (
-        full_name,
-        phone_number,
-        birthday,
-        address
-      ) VALUES (?, ?, ?, ?)`,
-      [
-        fullName,
-        phoneNumber,
-        birthday || null,
-        address || null
-      ]
-    );
-
-    console.log('[PATIENT POST] INSERT successful:', result.insertId);
-
-    // Send successful registration response
-
-    console.log('[PATIENT POST] Sending 201 response');
-
-    return res.status(201).json({
-      success: true,
-      message: 'Patient registered successfully.',
-      data: {
-        patient_id: result.insertId,
-        full_name: fullName,
-        phone_number: phoneNumber,
-        birthday: birthday || null,
-        address: address || null,
-        occupation: null,
-        civil_status: null
-      },
-      existing: false
-    });
-
-  } catch (error) {
-    console.error('[PATIENT POST] ERROR:', error.stack || error);
-    console.error('[PATIENT POST] Error code:', error.code);
-    console.error('[PATIENT POST] SQL message:', error.sqlMessage);
-
-    return res.status(500).json({
-      success: false,
-      message: 'Unable to register patient.'
-    });
   }
-});
+);
 
 
 // ============================================
 // PUT /api/patients/:id
-// Update existing patient information
+// Update patient information
 // ============================================
 
-router.put('/:id', authenticateToken, async (req, res) => {
-  try {
-    const patientId = Number(req.params.id);
+router.put(
+  '/:id',
+  authenticateToken,
+  authorizeRoles('owner', 'receptionist'),
+  async (req, res) => {
+    try {
+      const patientId = Number(req.params.id);
 
-    const {
-      name,
-      phone,
-      birthday,
-      address,
-      occupation,
-      civilStatus
-    } = req.body;
-
-    // Validate patient ID
-
-    if (!Number.isInteger(patientId) || patientId <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid patient ID.'
-      });
-    }
-
-    // Validate required fields
-
-    if (
-      typeof name !== 'string' ||
-      !name.trim() ||
-      typeof phone !== 'string' ||
-      !phone.trim()
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Full name and phone number are required.'
-      });
-    }
-
-    const fullName = name.trim();
-    const phoneNumber = phone.trim();
-
-    // Check if patient exists
-
-    const [existing] = await db.query(
-      `SELECT patient_id
-       FROM patient
-       WHERE patient_id = ?`,
-      [patientId]
-    );
-
-    if (!existing.length) {
-      return res.status(404).json({
-        success: false,
-        message: 'Patient not found.'
-      });
-    }
-
-    // Check duplicate patient
-
-    const [duplicates] = await db.query(
-      `SELECT patient_id
-       FROM patient
-       WHERE LOWER(TRIM(full_name)) = LOWER(?)
-       AND phone_number = ?
-       AND patient_id != ?
-       LIMIT 1`,
-      [fullName, phoneNumber, patientId]
-    );
-
-    if (duplicates.length > 0) {
-      return res.status(409).json({
-        success: false,
-        message: 'Another patient with the same name and phone number already exists.'
-      });
-    }
-
-    // Update patient in MySQL
-
-    await db.query(
-      `UPDATE patient
-       SET
-        full_name = ?,
-        phone_number = ?,
-        birthday = ?,
-        address = ?,
-        occupation = ?,
-        civil_status = ?
-       WHERE patient_id = ?`,
-      [
-        fullName,
-        phoneNumber,
-        birthday || null,
-        address || null,
-        occupation || null,
-        civilStatus || null,
-        patientId
-      ]
-    );
-
-    // Retrieve updated patient
-
-    const [updatedRows] = await db.query(
-      `SELECT
-        patient_id,
-        full_name,
-        phone_number,
-        birthday,
-        address,
-        occupation,
-        civil_status
-       FROM patient
-       WHERE patient_id = ?`,
-      [patientId]
-    );
-
-    const patient = updatedRows[0];
-
-    return res.status(200).json({
-      success: true,
-      message: 'Patient information updated successfully.',
-      data: {
-        patient_id: patient.patient_id,
-        full_name: patient.full_name,
-        phone_number: patient.phone_number,
-        birthday: patient.birthday,
-        address: patient.address,
-        occupation: patient.occupation,
-        civil_status: patient.civil_status
+      if (!Number.isInteger(patientId) || patientId < 1) {
+        return sendError(res, 400, 'Invalid patient ID.');
       }
-    });
 
-  } catch (error) {
-    console.error('Patient update error:', error);
+      const validation = validatePatient(req.body);
 
-    return res.status(500).json({
-      success: false,
-      message: 'Unable to update patient information.'
-    });
+      if (validation.error) {
+        return sendError(res, 400, validation.error);
+      }
+
+      const patient = validation.value;
+
+      const [existing] = await db.query(
+        `
+        SELECT patient_id
+        FROM patient
+        WHERE patient_id = ?
+          AND is_archived = 0
+        LIMIT 1
+        `,
+        [patientId]
+      );
+
+      if (!existing.length) {
+        return sendError(res, 404, 'Active patient not found.');
+      }
+
+      if (patient.phone_number) {
+        const [duplicates] = await db.query(
+          `
+          SELECT patient_id
+          FROM patient
+          WHERE LOWER(TRIM(full_name)) = LOWER(?)
+            AND phone_number = ?
+            AND patient_id <> ?
+            AND is_archived = 0
+          LIMIT 1
+          `,
+          [
+            patient.full_name,
+            patient.phone_number,
+            patientId
+          ]
+        );
+
+        if (duplicates.length) {
+          return sendError(
+            res,
+            409,
+            'Another patient with the same name and phone number already exists.'
+          );
+        }
+      }
+
+      await db.query(
+        `
+        UPDATE patient
+        SET
+          full_name = ?,
+          phone_number = ?,
+          birthday = ?,
+          address = ?,
+          occupation = ?,
+          civil_status = ?,
+          guardian_full_name = ?,
+          guardian_relationship = ?,
+          guardian_contact_number = ?
+        WHERE patient_id = ?
+        `,
+        [
+          patient.full_name,
+          patient.phone_number,
+          patient.birthday,
+          patient.address,
+          patient.occupation,
+          patient.civil_status,
+          patient.guardian_full_name,
+          patient.guardian_relationship,
+          patient.guardian_contact_number,
+          patientId
+        ]
+      );
+
+      return res.json({
+        success: true,
+        message: 'Patient information updated successfully.',
+        data: {
+          patient_id: patientId,
+          ...patient
+        }
+      });
+
+    } catch (error) {
+      console.error('Patient update error:', error);
+
+      return sendError(
+        res,
+        500,
+        'Unable to update patient information.'
+      );
+    }
   }
-});
+);
+
+
+// ============================================
+// PATCH /api/patients/:id/archive
+// Archive patient record
+// ============================================
+
+router.patch(
+  '/:id/archive',
+  authenticateToken,
+  authorizeRoles('owner'),
+  async (req, res) => {
+    try {
+      const patientId = Number(req.params.id);
+
+      if (!Number.isInteger(patientId) || patientId < 1) {
+        return sendError(res, 400, 'Invalid patient ID.');
+      }
+
+      const [result] = await db.query(
+        `
+        UPDATE patient
+        SET
+          is_active = 0,
+          is_archived = 1,
+          archived_at = NOW()
+        WHERE patient_id = ?
+          AND is_archived = 0
+        `,
+        [patientId]
+      );
+
+      if (!result.affectedRows) {
+        return sendError(
+          res,
+          404,
+          'Active patient record not found.'
+        );
+      }
+
+      return res.json({
+        success: true,
+        message: 'Patient record archived successfully.'
+      });
+
+    } catch (error) {
+      console.error('Patient archive error:', error);
+
+      return sendError(
+        res,
+        500,
+        'Unable to archive patient record.'
+      );
+    }
+  }
+);
+
+
+// ============================================
+// PATCH /api/patients/:id/restore
+// Restore archived patient record
+// ============================================
+
+router.patch(
+  '/:id/restore',
+  authenticateToken,
+  authorizeRoles('owner'),
+  async (req, res) => {
+    try {
+      const patientId = Number(req.params.id);
+
+      if (!Number.isInteger(patientId) || patientId < 1) {
+        return sendError(res, 400, 'Invalid patient ID.');
+      }
+
+      const [result] = await db.query(
+        `
+        UPDATE patient
+        SET
+          is_active = 1,
+          is_archived = 0,
+          archived_at = NULL
+        WHERE patient_id = ?
+          AND is_archived = 1
+        `,
+        [patientId]
+      );
+
+      if (!result.affectedRows) {
+        return sendError(
+          res,
+          404,
+          'Archived patient record not found.'
+        );
+      }
+
+      return res.json({
+        success: true,
+        message: 'Patient record restored successfully.'
+      });
+
+    } catch (error) {
+      console.error('Patient restore error:', error);
+
+      return sendError(
+        res,
+        500,
+        'Unable to restore patient record.'
+      );
+    }
+  }
+);
+
 
 module.exports = router;

@@ -4,7 +4,7 @@ Content-Type: application/json
 
 {
   "username": "owner01",
-  "password": "YOUR_OWNER_PASSWORD"
+  "password": "adielnikolai.15"
 }
 
 ### GET ALL APPOINTMENTS
@@ -37,7 +37,7 @@ Content-Type: application/json
 
 
 ### GET DOCTOR AVAILABLE SLOTS
-GET http://localhost:3000/api/doctors/slots?doctor_id=3&date=2026-11-28
+GET http://localhost:3000/api/doctors/slots?doctor_id=1&date=2026-11-28
 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1bGxOYW1lIjoiQ2xpbmljIFJlY2VwdGlvbiIsInJvbGUiOiJSZWNlcHRpb25pc3QiLCJpYXQiOjE3OTU3ODg4NTQsImV4cCI6MTc5NTgxNzY1NH0.bOWRSIqp_pMAIEWai3UqA12plE3mW-DxgEtFmGpWKXw
 
 
@@ -111,4 +111,33 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1b
 
 ### GET DOCTOR AVAILABLE SLOTS
 GET http://localhost:3000/api/doctors/slots?doctor_id=1&date=2026-11-28
-Authorization: Bearer YOUR_JWT_TOKEN
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1bGxOYW1lIjoiQ2xpbmljIFJlY2VwdGlvbiIsInJvbGUiOiJSZWNlcHRpb25pc3QiLCJpYXQiOjE3OTU3ODk1NzUsImV4cCI6MTc5NTgxODM3NX0.v-UiQ9DnK4vd_gHLPAClqEKegzrliO9wp_HzEPL0Vz0
+
+
+### CREATE ONLINE APPOINTMENT
+POST http://localhost:3000/api/appointments
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1bGxOYW1lIjoiQ2xpbmljIFJlY2VwdGlvbiIsInJvbGUiOiJSZWNlcHRpb25pc3QiLCJpYXQiOjE3OTU3ODk1NzUsImV4cCI6MTc5NTgxODM3NX0.v-UiQ9DnK4vd_gHLPAClqEKegzrliO9wp_HzEPL0Vz0
+
+{
+  "patient_id": 1,
+  "doctor_id": 1,
+  "procedure_type": "Cleaning",
+  "booking_type": "Online",
+  "appointment_datetime": "2026-11-28 10:00:00"
+}
+
+
+GET http://localhost:YOUR_PORT/api/slots?doctor_id=1&date=2026-12-04 
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1bGxOYW1lIjoiQ2xpbmljIFJlY2VwdGlvbiIsInJvbGUiOiJSZWNlcHRpb25pc3QiLCJpYXQiOjE3OTU3ODk1NzUsImV4cCI6MTc5NTgxODM3NX0.v-UiQ9DnK4vd_gHLPAClqEKegzrliO9wp_HzEPL0Vz0
+
+{
+  "success": true,
+  "message": "Slots retrieved successfully.",
+  "data": {
+    "doctor": {},
+    "date": "2026-12-04",
+    "closed": false,
+    "slots": []
+  }
+}
