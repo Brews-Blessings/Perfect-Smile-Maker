@@ -165,20 +165,24 @@ router.post(
 
       // Required fields
       if (
-        typeof fullName !== 'string' ||
-        typeof username !== 'string' ||
-        typeof email !== 'string' ||
-        typeof password !== 'string' ||
-        !fullName.trim() ||
-        !username.trim() ||
-        !email.trim() ||
-        !password
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: 'Full name, username, email, and password are required.'
-        });
-      }
+  typeof fullName !== 'string' ||
+  typeof username !== 'string' ||
+  typeof email !== 'string' ||
+  typeof phoneNumber !== 'string' ||
+  typeof birthdate !== 'string' ||
+  typeof password !== 'string' ||
+  !fullName.trim() ||
+  !username.trim() ||
+  !email.trim() ||
+  !phoneNumber.trim() ||
+  !birthdate.trim() ||
+  !password
+) {
+  return res.status(400).json({
+    success: false,
+    message: 'Full name, username, email, phone number, birthdate, and password are required.'
+  });
+}
 
       const cleanName = fullName.trim();
       const cleanUsername = username.trim();
@@ -223,46 +227,71 @@ router.post(
         });
       }
 
-      // Optional phone number validation
-      const cleanPhone = phoneNumber == null
-        ? null
-        : String(phoneNumber).trim();
+      // Required Philippine mobile number validation
+const cleanPhone = phoneNumber.trim();
 
-      if (cleanPhone && cleanPhone.length > 30) {
-        return res.status(400).json({
-          success: false,
-          message: 'Phone number must not exceed 30 characters.'
-        });
-      }
+if (!/^09\d{9}$/.test(cleanPhone)) {
+  return res.status(400).json({
+    success: false,
+    message: 'Phone number must be an 11-digit Philippine mobile number starting with 09.'
+  });
+}
 
-      // Optional birthdate validation
-      let cleanBirthdate = null;
+      // Required birthdate validation
+if (
+  typeof birthdate !== 'string' ||
+  !/^\d{4}-\d{2}-\d{2}$/.test(birthdate)
+) {
+  return res.status(400).json({
+    success: false,
+    message: 'Birthdate is required and must use YYYY-MM-DD format.'
+  });
+}
 
-      if (birthdate) {
-        if (
-          typeof birthdate !== 'string' ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(birthdate)
-        ) {
-          return res.status(400).json({
-            success: false,
-            message: 'Birthdate must use YYYY-MM-DD format.'
-          });
-        }
+const parsedDate = new Date(`${birthdate}T00:00:00Z`);
 
-        const parsedDate = new Date(`${birthdate}T00:00:00Z`);
+if (
+  Number.isNaN(parsedDate.getTime()) ||
+  parsedDate.toISOString().slice(0, 10) !== birthdate
+) {
+  return res.status(400).json({
+    success: false,
+    message: 'Please provide a valid birthdate.'
+  });
+}
 
-        if (
-          Number.isNaN(parsedDate.getTime()) ||
-          parsedDate.toISOString().slice(0, 10) !== birthdate
-        ) {
-          return res.status(400).json({
-            success: false,
-            message: 'Please provide a valid birthdate.'
-          });
-        }
+// Check minimum age of 18
+const manilaDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Manila',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+}).format(new Date());
 
-        cleanBirthdate = birthdate;
-      }
+const [currentYear, currentMonth, currentDay] =
+  manilaDate.split('-').map(Number);
+
+let age = currentYear - parsedDate.getUTCFullYear();
+
+const hasHadBirthday =
+  currentMonth > parsedDate.getUTCMonth() + 1 ||
+  (
+    currentMonth === parsedDate.getUTCMonth() + 1 &&
+    currentDay >= parsedDate.getUTCDate()
+  );
+
+if (!hasHadBirthday) {
+  age--;
+}
+
+if (age < 18) {
+  return res.status(400).json({
+    success: false,
+    message: 'Receptionist must be at least 18 years old.'
+  });
+}
+
+const cleanBirthdate = birthdate;
 
       // Check duplicate username
       const [existingUsers] = await db.execute(
@@ -300,7 +329,7 @@ router.post(
         [
           cleanName,
           cleanEmail,
-          cleanPhone || null,
+          cleanPhone,
           cleanBirthdate,
           cleanUsername,
           passwordHash
@@ -316,7 +345,7 @@ router.post(
             fullName: cleanName,
             username: cleanUsername,
             email: cleanEmail,
-            phoneNumber: cleanPhone || null,
+            phoneNumber: cleanPhone,
             birthdate: cleanBirthdate,
             active: true,
             isArchived: false
