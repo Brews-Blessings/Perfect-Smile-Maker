@@ -32,7 +32,8 @@ const DoctorsAPI = {
   list: () => api('GET', '/doctors'),
   create: body => api('POST', '/doctors', body),
   update: (id, body) => api('PUT', '/doctors/' + encodeURIComponent(id), body),
-  setStatus: (id, active) => api('PATCH', '/doctors/' + encodeURIComponent(id) + '/status', { active })
+  /* the database column is doctor.is_active, so the backend expects { is_active } */
+  setStatus: (id, active) => api('PATCH', '/doctors/' + encodeURIComponent(id) + '/status', { is_active: !!active })
 };
 /* ---- Services ---- */
 const ServicesAPI = {
@@ -44,10 +45,10 @@ const ServicesAPI = {
 
 /* ---- load into the in-memory lists the screens read (db.doctors / db.services) ---- */
 async function loadDoctors() {
-  db.doctors = asList(await DoctorsAPI.list(), 'doctors').map(d => ({ id: d.id, name: d.name || '', phone: d.phone || '', email: d.email || '', active: isActiveFlag(d.active) }));
+  db.doctors = asList(await DoctorsAPI.list(), 'doctors').map(d => ({ id: d.id, name: d.name || '', phone: d.phone || '', email: d.email || '', active: isActiveFlag(d.is_active ?? d.active) }));
 }
 async function loadServices() {
-  db.services = asList(await ServicesAPI.list(), 'services').map(s => ({ id: s.id, name: s.name || '', active: isActiveFlag(s.active) }));
+  db.services = asList(await ServicesAPI.list(), 'services').map(s => ({ id: s.id, name: s.name || '', active: isActiveFlag(s.is_active ?? s.active) }));
 }
 async function loadReferenceData() {
   try { await Promise.all([loadDoctors(), loadServices()]); }
