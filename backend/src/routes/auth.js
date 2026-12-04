@@ -94,6 +94,50 @@ router.post('/login', async (req, res) => {
     });
   }
 });
+// GET /api/auth/me
+// Verify the current session and retrieve the latest user information.
+router.get('/me', authenticateToken, async (req, res) => {
+  try {
+    const [users] = await db.execute(
+      `SELECT user_id, full_name, role, username
+       FROM user
+       WHERE user_id = ?
+         AND is_active = 1
+         AND is_archived = 0
+       LIMIT 1`,
+      [req.user.userId]
+    );
+
+    if (users.length === 0) {
+      return res.status(401).json({
+        success: false,
+        message: 'Account is inactive or unavailable.'
+      });
+    }
+
+    const currentUser = users[0];
+
+    return res.json({
+      success: true,
+      data: {
+        user: {
+          user_id: currentUser.user_id,
+          full_name: currentUser.full_name,
+          role: currentUser.role,
+          username: currentUser.username
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error('Session validation error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to validate session.'
+    });
+  }
+});
 
 // GET /api/auth/receptionists
 // Owner only: retrieve non-archived receptionist accounts.

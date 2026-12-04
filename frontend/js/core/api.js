@@ -23,6 +23,42 @@ async function api(method, path, body) {
   if (!res.ok) throw new Error((data && data.message) || ('Request failed (' + res.status + ').'));
   return data;
 }
+/* ---- Authentication ---- */
+const AuthAPI = {
+  login: async (username, password) => {
+    const response = await api('POST', '/auth/login', {
+      username,
+      password
+    });
+
+    const token = response?.data?.token;
+    const loggedInUser = response?.data?.user;
+
+    if (!token || !loggedInUser) {
+      throw new Error('Invalid login response from server.');
+    }
+
+    setAuthToken(token);
+
+    return loggedInUser;
+  },
+
+  me: async () => {
+    const response = await api('GET', '/auth/me');
+
+    const loggedInUser = response?.data?.user;
+
+    if (!loggedInUser) {
+      throw new Error('Invalid session response from server.');
+    }
+
+    return loggedInUser;
+  },
+
+  logout: () => {
+    setAuthToken(null);
+  }
+};
 /* a list may come back as [...] or { data: [...] } */
 function asList(r, key) { return Array.isArray(r) ? r : (r && (r.data || r[key])) || []; }
 const isActiveFlag = v => v === true || v === 1 || v === '1';
