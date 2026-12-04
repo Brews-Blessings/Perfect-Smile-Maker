@@ -364,20 +364,19 @@ router.get(
       const result = slots.map(slot => {
         const slotTime = slot.time;
 
-        const startMinutes =
-          getTimeInMinutes(slotTime);
+        const startMinutes = getTimeInMinutes(slotTime);
+        const validSlotTime = Number.isFinite(startMinutes);
+        const endMinutes = startMinutes + duration;
 
-        const endMinutes =
-          startMinutes + duration;
+        const startValue = validSlotTime
+          ? localDateTimeValue(`${date} ${slotTime}`)
+          : NaN;
 
-        const startValue = localDateTimeValue(
-          `${date} ${slotTime}`
-        );
-
-        const endValue =
-          startValue + duration * 60000;
+        const endValue = startValue + duration * 60000;
 
         const outsideOperatingHours =
+          !validSlotTime ||
+          !Number.isFinite(startValue) ||
           startMinutes < openingMinutes ||
           endMinutes > closingMinutes;
 
@@ -410,8 +409,14 @@ router.get(
           reason = 'Already booked.';
         }
 
+        const endTime = validSlotTime
+          ? `${String(Math.floor((endMinutes % 1440) / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}:00`
+          : null;
+
         return {
           time: slotTime,
+          end_time: endTime,
+          duration_minutes: duration,
           available: reason === null,
           reason
         };
@@ -428,6 +433,7 @@ router.get(
           doctor: doctors[0].doctor_name,
           date,
           closed: false,
+          appointment_duration_minutes: duration,
           slots: result
         }
       });

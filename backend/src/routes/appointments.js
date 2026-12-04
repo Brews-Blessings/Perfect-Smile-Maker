@@ -163,7 +163,7 @@ router.get(
       const conditions = [];
       const params = [];
 
-      // Filter by date.
+      // Filter by a specific date.
       if (req.query.date) {
         if (!validDate(req.query.date)) {
           return fail(res, 400, 'Invalid date. Use YYYY-MM-DD.');
@@ -174,6 +174,42 @@ router.get(
         );
 
         params.push(req.query.date);
+      }
+
+      // Filter by date range.
+      if (req.query.date_from || req.query.date_to) {
+        if (req.query.date) {
+          return fail(
+            res,
+            400,
+            'Use either date or date_from/date_to, not both.'
+          );
+        }
+
+        const dateFrom = req.query.date_from || req.query.date_to;
+        const dateTo = req.query.date_to || req.query.date_from;
+
+        if (!validDate(dateFrom) || !validDate(dateTo)) {
+          return fail(
+            res,
+            400,
+            'Invalid date range. Use YYYY-MM-DD.'
+          );
+        }
+
+        if (dateFrom > dateTo) {
+          return fail(
+            res,
+            400,
+            'date_from must not be later than date_to.'
+          );
+        }
+
+        conditions.push(
+          'a.appointment_datetime >= ? AND a.appointment_datetime < DATE_ADD(?, INTERVAL 1 DAY)'
+        );
+
+        params.push(dateFrom, dateTo);
       }
 
       // Filter by appointment status.
@@ -227,6 +263,42 @@ router.get(
         );
 
         params.push(doctorId);
+      }
+
+      // Filter by patient.
+      if (req.query.patient_id) {
+        const patientId = Number(req.query.patient_id);
+
+        if (
+          !Number.isInteger(patientId) ||
+          patientId < 1
+        ) {
+          return fail(res, 400, 'Invalid patient ID.');
+        }
+
+        conditions.push(
+          'a.patient_id = ?'
+        );
+
+        params.push(patientId);
+      }
+
+      // Filter by service.
+      if (req.query.service_id) {
+        const serviceId = Number(req.query.service_id);
+
+        if (
+          !Number.isInteger(serviceId) ||
+          serviceId < 1
+        ) {
+          return fail(res, 400, 'Invalid service ID.');
+        }
+
+        conditions.push(
+          'a.service_id = ?'
+        );
+
+        params.push(serviceId);
       }
 
       const where = conditions.length
@@ -1126,6 +1198,84 @@ router.patch(
       if (conn) {
         conn.release();
       }
+    }
+  }
+);
+
+// ============================================
+// GET APPOINTMENT DETAILS
+// GET /api/appointments/details/:id
+// ============================================
+
+router.get(
+  '/details/:id',
+  authenticateToken,
+  authorizeRoles('owner', 'receptionist'),
+  async (req, res) => {
+    const appointmentId = Number(req.params.id);
+
+    if (!Number.isInteger(appointmentId) || appointmentId < 1) {
+      return fail(res, 400, 'Invalid appointment ID.');
+    }
+
+    try {
+      const [rows] = await db.query(
+        `
+          SELECT
+            a.appointment_id,
+            a.patient_id,
+            p.full_name AS patient_name,
+            p.phone_number,
+            p.birthday,
+            p.address,
+            a.doctor_id,
+            d.doctor_name,
+            a.user_id,
+            u.full_name AS created_by,
+            a.service_id,
+            sv.service_name,
+            a.procedure_type,
+            a.booking_type,
+            a.appointment_datetime,
+            a.appointment_status,
+            a.cancellation_reason_id,
+            cr.reason_name AS cancellation_reason,
+            a.created_at,
+            a.updated_at
+          FROM appointment a
+          INNER JOIN patient p ON p.patient_id = a.patient_id
+          INNER JOIN doctor d ON d.doctor_id = a.doctor_id
+          INNER JOIN user u ON u.user_id = a.user_id
+          LEFT JOIN service sv ON sv.service_id = a.service_id
+          LEFT JOIN cancellation_reason cr
+            ON cr.cancellation_reason_id = a.cancellation_reason_id
+          WHERE a.appointment_id = ?
+          LIMIT 1
+        `,
+        [appointmentId]
+      );
+
+      if (!rows.length) {
+        return fail(res, 404, 'Appointment not found.');
+      }
+
+      return res.json({
+        success: true,
+        data: rows[0],
+        message: 'Appointment details retrieved successfully.'
+      });
+
+    } catch (error) {
+      console.error(
+        'Appointment details retrieval error:',
+        error
+      );
+
+      return fail(
+        res,
+        500,
+        'Unable to retrieve appointment details.'
+      );
     }
   }
 );
