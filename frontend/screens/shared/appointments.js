@@ -31,9 +31,7 @@ function filteredAppointments() {
   }).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 }
 function appointments() {
-  const popular = Object.entries(db.appointments.reduce((o,a)=>(o[a.service]=(o[a.service]||0)+1,o),{})).sort((a,b)=>b[1]-a[1]).slice(0,3);
   return pageHead('Appointments', 'Filter appointments first — the calendar and the list both follow your filters.') +
-    `<div class="panel" style="margin-bottom:16px"><div class="card-head"><h3>Most-used services</h3><span class="muted-small">Based on recorded appointments</span></div><div class="popular-services">${popular.map(([n,c])=>`<span class="tag">${esc(n)} · <b>${c}</b></span>`).join('')||'No service usage yet'}</div></div>` +
     `<div class="panel filter-bar"><div class="filter-title">Filters</div><div class="filters" style="margin:0">
       <input class="control" placeholder="Search patient name or ID" value="${esc(apptSearch)}" oninput="apptSearch=this.value;refreshAppt()">
       <select class="control" onchange="apptDoctor=this.value;refreshAppt()"><option value="all">All doctors</option>${db.doctors.map(x => `<option ${apptDoctor === x.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
