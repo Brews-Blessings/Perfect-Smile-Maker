@@ -678,9 +678,10 @@ router.patch(
         `
         UPDATE doctor
         SET
-          is_active = 1,
+          is_active = 0,
           is_archived = 0,
-          archived_at = NULL
+          archived_at = NULL,
+          is_default = 0
         WHERE doctor_id = ?
           AND is_archived = 1
         `,
@@ -697,11 +698,12 @@ router.patch(
 
       return res.json({
         success: true,
-        message: 'Doctor restored successfully. It is now active.',
+        message: 'Doctor restored successfully. It remains inactive.',
         data: {
           doctor_id: doctorId,
-          is_active: true,
-          is_archived: false
+          is_active: false,
+          is_archived: false,
+          is_default: false
         }
       });
 
@@ -716,6 +718,5 @@ router.patch(
     }
   }
 );
-
 
 module.exports = router;

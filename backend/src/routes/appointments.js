@@ -334,6 +334,7 @@ router.get(
             a.appointment_status,
             a.cancellation_reason_id,
             cr.reason_name AS cancellation_reason,
+            a.cancellation_notes,
             a.created_at,
             a.updated_at
           ${from}
@@ -887,10 +888,15 @@ router.patch(
     const nextStatus = req.body.appointment_status;
 
     const reasonId =
-      req.body.cancellation_reason_id == null ||
-      req.body.cancellation_reason_id === ''
-        ? null
-        : Number(req.body.cancellation_reason_id);
+  req.body.cancellation_reason_id == null ||
+  req.body.cancellation_reason_id === ''
+    ? null
+    : Number(req.body.cancellation_reason_id);
+
+const cancellationNotes =
+  typeof req.body.cancellation_notes === 'string'
+    ? req.body.cancellation_notes.trim()
+    : '';
 
     if (
       !Number.isInteger(appointmentId) ||
@@ -913,30 +919,47 @@ router.patch(
       );
     }
 
-    if (
-      nextStatus === 'Cancelled' &&
-      (
-        !Number.isInteger(reasonId) ||
-        reasonId < 1
-      )
-    ) {
-      return fail(
-        res,
-        400,
-        'A cancellation reason is required.'
-      );
-    }
+ if (
+  nextStatus === 'Cancelled' &&
+  (
+    (reasonId === null && !cancellationNotes) ||
+    (reasonId !== null && cancellationNotes)
+  )
+) {
+  return fail(
+    res,
+    400,
+    'Provide either a cancellation reason ID or cancellation notes, not both.'
+  );
+}
 
-    if (
-      nextStatus !== 'Cancelled' &&
-      reasonId !== null
-    ) {
-      return fail(
-        res,
-        400,
-        'Cancellation reason is only allowed for cancelled appointments.'
-      );
-    }
+if (
+  reasonId !== null &&
+  (
+    !Number.isInteger(reasonId) ||
+    reasonId < 1
+  )
+) {
+  return fail(
+    res,
+    400,
+    'Invalid cancellation reason ID.'
+  );
+}
+
+if (
+  nextStatus !== 'Cancelled' &&
+  (
+    reasonId !== null ||
+    cancellationNotes
+  )
+) {
+  return fail(
+    res,
+    400,
+    'Cancellation details are only allowed for cancelled appointments.'
+  );
+}
 
     let conn;
 
@@ -1017,125 +1040,136 @@ router.patch(
         );
       }
 
-      // ========================================
-      // VALIDATE CANCELLATION REASON
-      // ========================================
+// ========================================
+// VALIDATE CANCELLATION REASON
+// ========================================
 
-      if (nextStatus === 'Cancelled') {
-        const [reasons] = await conn.query(
-          `
-            SELECT
-              cancellation_reason_id,
-              is_no_show
-            FROM cancellation_reason
-            WHERE cancellation_reason_id = ?
-              AND is_active = 1
-              AND is_archived = 0
-          `,
-          [reasonId]
-        );
+if (nextStatus === 'Cancelled') {
+  let isNoShow = false;
 
-        if (!reasons.length) {
-          await conn.rollback();
+  // Validate predefined cancellation reason, if supplied.
+  if (reasonId !== null) {
+    const [reasons] = await conn.query(
+      `
+        SELECT
+          cancellation_reason_id,
+          is_no_show
+        FROM cancellation_reason
+        WHERE cancellation_reason_id = ?
+          AND is_active = 1
+          AND is_archived = 0
+      `,
+      [reasonId]
+    );
 
-          return fail(
-            res,
-            400,
-            'Select an active cancellation reason.'
-          );
-        }
+    if (!reasons.length) {
+      await conn.rollback();
 
-        // ======================================
-        // CHECK CANCELLATION DEADLINE
-        // No-show reasons are exempt because
-        // they are recorded after the scheduled time.
-        // ======================================
+      return fail(
+        res,
+        400,
+        'Select an active cancellation reason.'
+      );
+    }
 
-        const isNoShow = Number(reasons[0].is_no_show) === 1;
+    isNoShow = Number(reasons[0].is_no_show) === 1;
+  }
 
-        if (!isNoShow) {
-          const settings = await getSettings(conn);
+  // ======================================
+  // CHECK CANCELLATION DEADLINE
+  // No-show reasons are exempt.
+  // ======================================
 
-          const cancellationDeadline = Math.max(
-            0,
-            Number(
-              settings.cancellation_deadline_hours || 0
-            )
-          );
+  if (!isNoShow) {
+    const settings = await getSettings(conn);
 
-          const timezone =
-            settings.clinic_timezone || 'Asia/Manila';
+    const cancellationDeadline = Math.max(
+      0,
+      Number(
+        settings.cancellation_deadline_hours || 0
+      )
+    );
 
-          const appointmentDateTime =
-            currentAppointment.appointment_datetime;
+    const timezone =
+      settings.clinic_timezone || 'Asia/Manila';
 
-          const appointmentValue = localDateTimeValue(
-            appointmentDateTime
-          );
+    const appointmentDateTime =
+      currentAppointment.appointment_datetime;
 
-          const currentClinicDateTime = getClinicDateTime(timezone);
+    const appointmentValue = localDateTimeValue(
+      appointmentDateTime
+    );
 
-          const currentValue = localDateTimeValue(
-            currentClinicDateTime
-          );
+    const currentClinicDateTime = getClinicDateTime(timezone);
 
-          const secondsUntil =
-            (appointmentValue - currentValue) / 1000;
+    const currentValue = localDateTimeValue(
+      currentClinicDateTime
+    );
 
-          if (
-            !Number.isFinite(appointmentValue) ||
-            !Number.isFinite(currentValue)
-          ) {
-            await conn.rollback();
+    const secondsUntil =
+      (appointmentValue - currentValue) / 1000;
 
-            return fail(
-              res,
-              500,
-              'Unable to validate the appointment cancellation time.'
-            );
-          }
+    if (
+      !Number.isFinite(appointmentValue) ||
+      !Number.isFinite(currentValue)
+    ) {
+      await conn.rollback();
 
-          if (
-            secondsUntil < cancellationDeadline * 3600
-          ) {
-            await conn.rollback();
+      return fail(
+        res,
+        500,
+        'Unable to validate the appointment cancellation time.'
+      );
+    }
 
-            return fail(
-              res,
-              400,
-              `Appointments must be cancelled at least ${cancellationDeadline} hour(s) before the scheduled time.`
-            );
-          }
-        }
-      }
+    if (
+      secondsUntil < cancellationDeadline * 3600
+    ) {
+      await conn.rollback();
+
+      return fail(
+        res,
+        400,
+        `Appointments must be cancelled at least ${cancellationDeadline} hour(s) before the scheduled time.`
+      );
+    }
+  }
+}
 
       // ========================================
       // UPDATE APPOINTMENT
       // ========================================
 
-      await conn.query(
-        `
-          UPDATE appointment
-          SET appointment_status = ?,
-              cancellation_reason_id = ?
-          WHERE appointment_id = ?
-        `,
-        [
-          nextStatus,
-          reasonId,
-          appointmentId
-        ]
-      );
-
+await conn.query(
+  `
+    UPDATE appointment
+    SET appointment_status = ?,
+        cancellation_reason_id = ?,
+        cancellation_notes = ?
+    WHERE appointment_id = ?
+  `,
+  [
+    nextStatus,
+    reasonId,
+    nextStatus === 'Cancelled'
+      ? (cancellationNotes || null)
+      : null,
+    appointmentId
+  ]
+);
       await conn.commit();
 
       return res.json({
         success: true,
-        data: {
-          appointment_id: appointmentId,
-          appointment_status: nextStatus,
-          cancellation_reason_id: reasonId
-        },
+data: {
+  appointment_id: appointmentId,
+  appointment_status: nextStatus,
+  cancellation_reason_id: reasonId,
+  cancellation_notes:
+    nextStatus === 'Cancelled'
+      ? (cancellationNotes || null)
+      : null
+},
         message: 'Appointment status updated successfully.'
       });
 
@@ -1208,6 +1242,7 @@ router.get(
             a.appointment_status,
             a.cancellation_reason_id,
             cr.reason_name AS cancellation_reason,
+            a.cancellation_notes,
             a.created_at,
             a.updated_at
           FROM appointment a

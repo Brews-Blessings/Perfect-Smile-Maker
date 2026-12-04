@@ -1,5 +1,11 @@
-### Test Owner Login
-POST http://localhost:3000/api/auth/login
+@baseUrl = http://localhost:3000
+@token = YOUR_JWT_TOKEN
+
+### ==========================================
+### 1. OWNER LOGIN
+### ==========================================
+
+POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
@@ -7,14 +13,34 @@ Content-Type: application/json
   "password": "YOUR_OWNER_PASSWORD"
 }
 
-### GET ALL APPOINTMENTS
-GET http://localhost:3000/api/appointments
-Authorization: Bearer YOUR_JWT_TOKEN
+
+### ==========================================
+### 2. RECEPTIONIST LOGIN
+### ==========================================
+
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "recep01",
+  "password": "YOUR_RECEPTIONIST_PASSWORD"
+}
 
 
-### CREATE NEW APPOINTMENT
-POST http://localhost:3000/api/appointments
-Authorization: Bearer YOUR_JWT_TOKEN
+### ==========================================
+### 3. GET ALL APPOINTMENTS
+### ==========================================
+
+GET {{baseUrl}}/api/appointments
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 4. CREATE ONLINE APPOINTMENT
+### ==========================================
+
+POST {{baseUrl}}/api/appointments
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -22,13 +48,24 @@ Content-Type: application/json
   "doctor_id": 3,
   "procedure_type": "Dental Cleaning",
   "booking_type": "Online",
-  "appointment_datetime": "2026-11-24 11:30:00"
+  "appointment_datetime": "2026-12-08 11:30:00"
 }
 
 
-### UPDATE APPOINTMENT STATUS
-PATCH http://localhost:3000/api/appointments/10/status
-Authorization: Bearer YOUR_JWT_TOKEN
+### ==========================================
+### 5. GET AVAILABLE DOCTOR SLOTS
+### ==========================================
+
+GET {{baseUrl}}/api/slots?doctor_id=3&date=2026-12-08
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 6. UPDATE APPOINTMENT STATUS
+### ==========================================
+
+PATCH {{baseUrl}}/api/appointments/10/status
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -36,44 +73,13 @@ Content-Type: application/json
 }
 
 
-### GET DOCTOR AVAILABLE SLOTS
-GET http://localhost:3000/api/doctors/slots?doctor_id=1&date=2026-11-28
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1bGxOYW1lIjoiQ2xpbmljIFJlY2VwdGlvbiIsInJvbGUiOiJSZWNlcHRpb25pc3QiLCJpYXQiOjE3OTU3ODg4NTQsImV4cCI6MTc5NTgxNzY1NH0.bOWRSIqp_pMAIEWai3UqA12plE3mW-DxgEtFmGpWKXw
+### ==========================================
+### 7. INVALID APPOINTMENT DATA
+### ==========================================
 
-
-### LOGIN AS RECEPTIONIST
-POST http://localhost:3000/api/auth/login
+POST {{baseUrl}}/api/appointments
+Authorization: Bearer {{token}}
 Content-Type: application/json
-
-{
-  "username": "recep01",
-  "password": "PSMtest123!"
-}
-
-
-### TEST RECEPTIONIST ACCESS TO OWNER-ONLY ENDPOINT
-PATCH http://localhost:3000/api/appointments/10/status
-Content-Type: application/json
-Authorization: Bearer YOUR_JWT_TOKEN
-
-{
-  "appointment_status": "Completed"
-}
-
-
-### TEST ACCESS WITHOUT TOKEN
-PATCH http://localhost:3000/api/appointments/10/status
-Content-Type: application/json
-
-{
-  "appointment_status": "Completed"
-}
-
-
-### TEST INVALID APPOINTMENT DATA
-POST http://localhost:3000/api/appointments
-Content-Type: application/json
-Authorization: Bearer YOUR_JWT_TOKEN
 
 {
   "patient_id": "",
@@ -84,60 +90,30 @@ Authorization: Bearer YOUR_JWT_TOKEN
 }
 
 
-### TEST INVALID APPOINTMENT ID
-PATCH http://localhost:3000/api/appointments/99999/status
+### ==========================================
+### 8. INVALID APPOINTMENT ID
+### ==========================================
+
+GET {{baseUrl}}/api/appointments/99999
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 9. INVALID APPOINTMENT STATUS
+### ==========================================
+
+PATCH {{baseUrl}}/api/appointments/10/status
+Authorization: Bearer {{token}}
 Content-Type: application/json
-Authorization: Bearer YOUR_JWT_TOKEN
-
-{
-  "appointment_status": "Completed"
-}
-
-
-### TEST INVALID APPOINTMENT STATUS
-PATCH http://localhost:3000/api/appointments/10/status
-Content-Type: application/json
-Authorization: Bearer YOUR_JWT_TOKEN
 
 {
   "appointment_status": "Approved"
 }
 
 
-### TEST HOLIDAY API
-GET http://localhost:3000/api/holidays/2026
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1bGxOYW1lIjoiQ2xpbmljIFJlY2VwdGlvbiIsInJvbGUiOiJSZWNlcHRpb25pc3QiLCJpYXQiOjE3OTU3ODk1NzUsImV4cCI6MTc5NTgxODM3NX0.v-UiQ9DnK4vd_gHLPAClqEKegzrliO9wp_HzEPL0Vz0
+### ==========================================
+### 10. GET HOLIDAYS
+### ==========================================
 
-
-### GET DOCTOR AVAILABLE SLOTS
-GET http://localhost:3000/api/doctors/slots?doctor_id=1&date=2026-11-28
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1bGxOYW1lIjoiQ2xpbmljIFJlY2VwdGlvbiIsInJvbGUiOiJSZWNlcHRpb25pc3QiLCJpYXQiOjE3OTU3ODk1NzUsImV4cCI6MTc5NTgxODM3NX0.v-UiQ9DnK4vd_gHLPAClqEKegzrliO9wp_HzEPL0Vz0
-
-
-### CREATE ONLINE APPOINTMENT
-POST http://localhost:3000/api/appointments
-Content-Type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1bGxOYW1lIjoiQ2xpbmljIFJlY2VwdGlvbiIsInJvbGUiOiJSZWNlcHRpb25pc3QiLCJpYXQiOjE3OTU3ODk1NzUsImV4cCI6MTc5NTgxODM3NX0.v-UiQ9DnK4vd_gHLPAClqEKegzrliO9wp_HzEPL0Vz0
-
-{
-  "patient_id": 1,
-  "doctor_id": 1,
-  "procedure_type": "Cleaning",
-  "booking_type": "Online",
-  "appointment_datetime": "2026-11-28 10:00:00"
-}
-
-
-GET http://localhost:YOUR_PORT/api/slots?doctor_id=1&date=2026-12-04 
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsImZ1bGxOYW1lIjoiQ2xpbmljIFJlY2VwdGlvbiIsInJvbGUiOiJSZWNlcHRpb25pc3QiLCJpYXQiOjE3OTU3ODk1NzUsImV4cCI6MTc5NTgxODM3NX0.v-UiQ9DnK4vd_gHLPAClqEKegzrliO9wp_HzEPL0Vz0
-
-{
-  "success": true,
-  "message": "Slots retrieved successfully.",
-  "data": {
-    "doctor": {},
-    "date": "2026-12-04",
-    "closed": false,
-    "slots": []
-  }
-}
+GET {{baseUrl}}/api/holidays/2026
+Authorization: Bearer {{token}}

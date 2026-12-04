@@ -45,6 +45,33 @@ function validDate(value) {
     date.toISOString().slice(0, 10) === value;
 }
 
+// Calculate the patient's age using their birthday.
+function calculateAge(birthday) {
+  const birthDate = new Date(`${birthday}T00:00:00.000Z`);
+  const today = new Date();
+
+  const currentYear = today.getUTCFullYear();
+  const currentMonth = today.getUTCMonth();
+  const currentDay = today.getUTCDate();
+
+  let age = currentYear - birthDate.getUTCFullYear();
+
+  const monthDifference =
+    currentMonth - birthDate.getUTCMonth();
+
+  const dayDifference =
+    currentDay - birthDate.getUTCDate();
+
+  if (
+    monthDifference < 0 ||
+    (monthDifference === 0 && dayDifference < 0)
+  ) {
+    age--;
+  }
+
+  return age;
+}
+
 function validatePatient(data) {
   const name = cleanOptional(data.name ?? data.full_name);
   const phone = cleanOptional(data.phone ?? data.phone_number);
@@ -88,10 +115,28 @@ function validatePatient(data) {
     };
   }
 
+  // Validate birthday format.
   if (!validDate(birthday)) {
     return {
       error: 'Birthday must use YYYY-MM-DD format.'
     };
+  }
+
+  // Enforce minimum patient age.
+  if (birthday) {
+    const age = calculateAge(birthday);
+
+    if (age < 0) {
+      return {
+        error: 'Birthday cannot be in the future.'
+      };
+    }
+
+    if (age < 3) {
+      return {
+        error: 'Patient must be at least 3 years old.'
+      };
+    }
   }
 
   if (address && address.length > 100) {
@@ -139,6 +184,7 @@ function validatePatient(data) {
     };
   }
 
+  // Check whether all guardian details were provided.
   const guardianFields = [
     guardianName,
     guardianRelationship,
@@ -149,9 +195,23 @@ function validatePatient(data) {
     value => value !== null
   ).length;
 
+  const hasCompleteGuardianInformation = guardianProvided === 3;
+
+  // Reject incomplete guardian information.
   if (guardianProvided !== 0 && guardianProvided !== 3) {
     return {
       error: 'Please provide all guardian details: name, relationship, and contact number.'
+    };
+  }
+
+  // Require guardian information for patients below 18.
+  if (
+    birthday &&
+    calculateAge(birthday) < 18 &&
+    !hasCompleteGuardianInformation
+  ) {
+    return {
+      error: 'Guardian information is required for patients below 18 years old.'
     };
   }
 
