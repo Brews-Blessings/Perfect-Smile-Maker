@@ -526,15 +526,15 @@ router.post(
         (appointmentValue - currentValue) / 1000;
 
       if (
-        secondsUntil < minAdvance * 3600
-      ) {
-        return fail(
-          res,
-          400,
-          `Appointments must be booked at least ${minAdvance} hour(s) in advance.`
-        );
-      }
-
+  bookingType === 'Online' &&
+  secondsUntil < minAdvance * 3600
+) {
+  return fail(
+    res,
+    400,
+    `Online appointments must be booked at least ${minAdvance} hour(s) in advance.`
+  );
+}
       // ========================================
       // CHECK PATIENT
       // ========================================
