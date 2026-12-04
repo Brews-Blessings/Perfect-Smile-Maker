@@ -230,6 +230,7 @@ function validatePatient(data) {
   };
 }
 
+router.use(authenticateToken);
 
 // ============================================
 // GET /api/patients
@@ -330,6 +331,14 @@ router.get(
   }
 );
 
+// ============================================
+// GET /api/patients/archived
+// Retrieve archived patients
+// ============================================
+
+router.get('/archived', (req, res) => {
+  return listPatients(req, res, true);
+});
 
 // ============================================
 // GET /api/patients/:id
@@ -381,6 +390,14 @@ router.get(
         success: true,
         message: 'Patient retrieved successfully.',
         data: rows[0]
+router.post('/', async (req, res) => {
+  try {
+    const { data, error } = buildPatientData(req.body || {});
+
+    if (error) {
+      return res.status(400).json({
+        success: false,
+        message: error
       });
 
     } catch (error) {
@@ -509,7 +526,6 @@ router.post(
   }
 );
 
-
 // ============================================
 // PUT /api/patients/:id
 // Update patient information
@@ -627,48 +643,47 @@ router.put(
   }
 );
 
+    // Archived patients must be restored before editing.
+    if (Number(existing.is_archived) === 1) {
+      return res.status(409).json({
+        success: false,
+        message: 'Archived patients must be restored before editing.'
+      });
+    }
 
-// ============================================
-// PATCH /api/patients/:id/archive
-// Archive patient record
-// ============================================
+    const { data, error } = buildPatientData(
+      req.body || {},
+      existing
+    );
 
-router.patch(
-  '/:id/archive',
-  authenticateToken,
-  authorizeRoles('owner'),
-  async (req, res) => {
-    try {
-      const patientId = Number(req.params.id);
+    if (error) {
+      return res.status(400).json({
+        success: false,
+        message: error
+      });
+    }
+// Check if another patient already has the same name and phone number.
+    // Check if another patient already has the same name and phone number.
+    const [duplicatePatients] = await db.query(
+      `SELECT patient_id
+       FROM patient
+       WHERE LOWER(TRIM(full_name)) = LOWER(TRIM(?))
+         AND phone_number = ?
+         AND patient_id <> ?
+       LIMIT 1`,
+      [
+        data.full_name,
+        data.phone_number,
+        patientId
+      ]
+    );
 
-      if (!Number.isInteger(patientId) || patientId < 1) {
-        return sendError(res, 400, 'Invalid patient ID.');
-      }
-
-      const [result] = await db.query(
-        `
-        UPDATE patient
-        SET
-          is_active = 0,
-          is_archived = 1,
-          archived_at = NOW()
-        WHERE patient_id = ?
-          AND is_archived = 0
-        `,
-        [patientId]
-      );
-
-      if (!result.affectedRows) {
-        return sendError(
-          res,
-          404,
-          'Active patient record not found.'
-        );
-      }
-
-      return res.json({
-        success: true,
-        message: 'Patient record archived successfully.'
+    if (duplicatePatients.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'Another patient is already registered with this name and phone number.',
+        existing: true,
+        duplicatePatientId: duplicatePatients[0].patient_id
       });
 
     } catch (error) {
@@ -680,62 +695,174 @@ router.patch(
         'Unable to archive patient record.'
       );
     }
-  }
-);
+    // created_by is deliberately not included in this UPDATE.
+    await db.query(
+      `UPDATE patient
+       SET
+         full_name = ?,
+         phone_number = ?,
+         birthday = ?,
+         address = ?,
+         occupation = ?,
+         civil_status = ?,
+         guardian_full_name = ?,
+         guardian_relationship = ?,
+         guardian_contact_number = ?,
+         retention_until = ?
+       WHERE patient_id = ?`,
+      [
+        data.full_name,
+        data.phone_number,
+        data.birthday,
+        data.address,
+        data.occupation,
+        data.civil_status,
+        data.guardian_full_name,
+        data.guardian_relationship,
+        data.guardian_contact_number,
+        data.retention_until,
+        patientId
+      ]
+    );
 
+    const updatedPatient = await findPatientById(patientId);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Patient information updated successfully.',
+      data: mapPatient(updatedPatient)
+    });
+
+  } catch (error) {
+    console.error('Patient update error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to update patient information.'
+    });
+  }
+});
+
+// ============================================
+// PATCH /api/patients/:id/archive
+// Soft archive patient
+// No permanent deletion
+// ============================================
+
+router.patch('/:id/archive', async (req, res) => {
+  try {
+    const patientId = Number(req.params.id);
+
+    if (!Number.isInteger(patientId) || patientId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid patient ID.'
+      });
+    }
+
+    const existing = await findPatientById(patientId);
+
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: 'Patient not found.'
+      });
+    }
+
+    if (Number(existing.is_archived) === 1) {
+      return res.status(409).json({
+        success: false,
+        message: 'Patient is already archived.'
+      });
+    }
+
+        await db.query(
+      `UPDATE patient
+       SET
+         previous_is_active = is_active,
+         is_active = 0,
+         is_archived = 1,
+         archived_at = CURRENT_TIMESTAMP
+       WHERE patient_id = ?`,
+      [patientId]
+    );
+
+    const archivedPatient = await findPatientById(patientId);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Patient archived successfully.',
+      data: mapPatient(archivedPatient)
+    });
+
+  } catch (error) {
+    console.error('Patient archive error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to archive patient.'
+    });
+  }
+});
 
 // ============================================
 // PATCH /api/patients/:id/restore
-// Restore archived patient record
+// Restore archived patient
 // ============================================
 
-router.patch(
-  '/:id/restore',
-  authenticateToken,
-  authorizeRoles('owner'),
-  async (req, res) => {
-    try {
-      const patientId = Number(req.params.id);
+router.patch('/:id/restore', async (req, res) => {
+  try {
+    const patientId = Number(req.params.id);
 
-      if (!Number.isInteger(patientId) || patientId < 1) {
-        return sendError(res, 400, 'Invalid patient ID.');
-      }
-
-      const [result] = await db.query(
-        `
-        UPDATE patient
-        SET
-          is_active = 1,
-          is_archived = 0,
-          archived_at = NULL
-        WHERE patient_id = ?
-          AND is_archived = 1
-        `,
-        [patientId]
-      );
-
-      if (!result.affectedRows) {
-        return sendError(
-          res,
-          404,
-          'Archived patient record not found.'
-        );
-      }
-
-      return res.json({
-        success: true,
-        message: 'Patient record restored successfully.'
+    if (!Number.isInteger(patientId) || patientId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid patient ID.'
       });
-
-    } catch (error) {
-      console.error('Patient restore error:', error);
-
-      return sendError(
-        res,
-        500,
-        'Unable to restore patient record.'
-      );
     }
+
+    const existing = await findPatientById(patientId);
+
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: 'Patient not found.'
+      });
+    }
+
+    if (Number(existing.is_archived) !== 1) {
+      return res.status(409).json({
+        success: false,
+        message: 'Patient is not archived.'
+      });
+    }
+
+        await db.query(
+      `UPDATE patient
+       SET
+         is_active = COALESCE(previous_is_active, 0),
+         previous_is_active = NULL,
+         is_archived = 0,
+         archived_at = NULL
+       WHERE patient_id = ?`,
+      [patientId]
+    );
+
+    const restoredPatient = await findPatientById(patientId);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Patient restored successfully.',
+      data: mapPatient(restoredPatient)
+    });
+
+  } catch (error) {
+    console.error('Patient restoration error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to restore patient.'
+    });
   }
 );
 

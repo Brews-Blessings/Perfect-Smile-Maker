@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "test": "node --test"
-  },
+ "scripts": {
+  "start": "node server.js",
+  "test": "node --test",
+  "create-owner": "node scripts/create-owner.js"
+},
   "keywords": [],
   "author": "",
   "license": "ISC",

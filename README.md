@@ -69,7 +69,63 @@ From the backend directory:
 
 npm ci
 
-## 6. Start the Backend
+## 6. Create the Initial Owner Account
+
+The initial Owner account must be created using the backend setup script. The Create Owner Account option is no longer available on the login screen.
+
+Before running the script:
+1. Make sure MySQL is running.
+2. Make sure `database/schema.sql` and `database/sample_data.sql` have been imported.
+3. Make sure backend dependencies are installed using `npm ci`.
+4. Configure the backend `.env` file.
+
+From the project root, open the backend directory:
+
+```bash
+cd backend
+```
+
+If you have not created your `.env` file yet:
+
+```bash
+copy .env.example .env
+```
+
+Update the database credentials and JWT secret in `.env`:
+
+```env
+PORT=3000
+
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=your_mysql_password
+DB_NAME=psm_db
+
+JWT_SECRET=your_secure_random_secret
+```
+
+Use the correct database host and port for your MySQL setup. If using Docker, use the configured host port.
+
+Run the Owner setup script:
+
+```bash
+npm run create-owner
+```
+
+Follow the prompts to enter the Owner's full name, phone number, birthdate, username, and password.
+
+**Important:**
+- The Owner must be at least 18 years old.
+- The password must contain at least 12 characters.
+- The password must not exceed 72 bytes.
+- Run the script in an interactive VS Code terminal because password input is masked.
+- The initial setup script only works when the `user` table is empty. It cannot create another initial Owner account if an account already exists.
+
+After successful setup, use the newly created Owner credentials to log in to the application.
+
+
+## 7. Start the Backend
 
 From the backend directory:
 
@@ -83,7 +139,7 @@ API health check:
 
 http://localhost:3000/api/health
 
-## 7. Start the Frontend
+## 8. Start the Frontend
 
 Open a separate terminal and navigate to the frontend directory:
 
@@ -99,7 +155,7 @@ http://localhost:3002
 
 Keep both the frontend and backend terminals running while testing.
 
-## 8. Test the Application
+## 9. Test the Application
 
 1. Make sure the MySQL database is running.
 2. Make sure the backend is running on port 3000.
@@ -109,7 +165,7 @@ Keep both the frontend and backend terminals running while testing.
 6. Enter the Owner or Receptionist demo credentials listed above.
 7. Test the features available to each role.
 
-## 9. Run Automated Tests
+## 10. Run Automated Tests
 
 From the backend directory:
 

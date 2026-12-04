@@ -2,20 +2,29 @@
 function confirmLogout() { showModal('Log out', '<p>Are you sure you want to log out?</p>', '<button class="btn" onclick="logout()">Log out</button>', 'small'); }
 function logout() {
   closeModal();
+
   if (user) {
-    const sessionUser = { username: user.username, role: user.role, name: user.name };
+    const sessionUser = {
+      username: user.username,
+      role: user.role,
+      name: user.name
+    };
+
     db.logs.unshift({
       ts: new Date().toISOString(),
       date: new Date().toLocaleString(),
       user: sessionUser.username,
       role: sessionUser.role,
       action: 'Logout',
-      detail: `${sessionUser.name} signed out`,
-      before: 'Logged in',
-      after: 'Logged out'
+      detail: 'Signed out',
+      before: '',
+      after: ''
     });
+
     save();
   }
+
+  AuthAPI.logout();
   user = null;
   render();
 }
