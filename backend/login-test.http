@@ -4,7 +4,7 @@ Content-Type: application/json
 
 {
   "username": "owner01",
-  "password": "adielnikolai.15"
+  "password": "YOUR_OWNER_PASSWORD"
 }
 
 ### GET ALL APPOINTMENTS

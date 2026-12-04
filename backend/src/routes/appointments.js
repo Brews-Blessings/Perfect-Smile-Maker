@@ -163,53 +163,46 @@ router.get(
       const conditions = [];
       const params = [];
 
-      // Filter by a specific date.
+      // Filter by one date OR a date range (useful for calendar views).
+      if (req.query.date && (req.query.date_from || req.query.date_to)) {
+        return fail(res, 400, 'Use either date or date_from/date_to, not both.');
+      }
+
       if (req.query.date) {
         if (!validDate(req.query.date)) {
           return fail(res, 400, 'Invalid date. Use YYYY-MM-DD.');
         }
 
-        conditions.push(
-          'DATE(a.appointment_datetime) = ?'
-        );
-
-        params.push(req.query.date);
-      }
-
-      // Filter by date range.
-      if (req.query.date_from || req.query.date_to) {
-        if (req.query.date) {
-          return fail(
-            res,
-            400,
-            'Use either date or date_from/date_to, not both.'
-          );
-        }
-
+        conditions.push('a.appointment_datetime >= ? AND a.appointment_datetime < DATE_ADD(?, INTERVAL 1 DAY)');
+        params.push(req.query.date, req.query.date);
+      } else if (req.query.date_from || req.query.date_to) {
         const dateFrom = req.query.date_from || req.query.date_to;
         const dateTo = req.query.date_to || req.query.date_from;
 
         if (!validDate(dateFrom) || !validDate(dateTo)) {
-          return fail(
-            res,
-            400,
-            'Invalid date range. Use YYYY-MM-DD.'
-          );
+          return fail(res, 400, 'Invalid date range. Use YYYY-MM-DD for date_from and date_to.');
         }
-
         if (dateFrom > dateTo) {
-          return fail(
-            res,
-            400,
-            'date_from must not be later than date_to.'
-          );
+          return fail(res, 400, 'date_from must be earlier than or equal to date_to.');
         }
 
-        conditions.push(
-          'a.appointment_datetime >= ? AND a.appointment_datetime < DATE_ADD(?, INTERVAL 1 DAY)'
-        );
-
+        conditions.push('a.appointment_datetime >= ? AND a.appointment_datetime < DATE_ADD(?, INTERVAL 1 DAY)');
         params.push(dateFrom, dateTo);
+      }
+
+      // Optional patient and service filters.
+      for (const [queryKey, column, label] of [
+        ['patient_id', 'a.patient_id', 'patient'],
+        ['service_id', 'a.service_id', 'service']
+      ]) {
+        if (req.query[queryKey] !== undefined && req.query[queryKey] !== '') {
+          const id = Number(req.query[queryKey]);
+          if (!Number.isInteger(id) || id < 1) {
+            return fail(res, 400, `Invalid ${label} ID.`);
+          }
+          conditions.push(`${column} = ?`);
+          params.push(id);
+        }
       }
 
       // Filter by appointment status.
@@ -263,42 +256,6 @@ router.get(
         );
 
         params.push(doctorId);
-      }
-
-      // Filter by patient.
-      if (req.query.patient_id) {
-        const patientId = Number(req.query.patient_id);
-
-        if (
-          !Number.isInteger(patientId) ||
-          patientId < 1
-        ) {
-          return fail(res, 400, 'Invalid patient ID.');
-        }
-
-        conditions.push(
-          'a.patient_id = ?'
-        );
-
-        params.push(patientId);
-      }
-
-      // Filter by service.
-      if (req.query.service_id) {
-        const serviceId = Number(req.query.service_id);
-
-        if (
-          !Number.isInteger(serviceId) ||
-          serviceId < 1
-        ) {
-          return fail(res, 400, 'Invalid service ID.');
-        }
-
-        conditions.push(
-          'a.service_id = ?'
-        );
-
-        params.push(serviceId);
       }
 
       const where = conditions.length
@@ -544,6 +501,18 @@ router.post(
       // ========================================
 
       const currentClinicDateTime = getClinicDateTime(timezone);
+      const currentClinicDate = currentClinicDateTime.slice(0, 10);
+
+      // Receptionists can only create Walk-in appointments for the
+      // clinic's current date. The active-slot and overlap checks below
+      // ensure that the selected time is actually available.
+      if (role === 'receptionist' && parsed.date !== currentClinicDate) {
+        return fail(
+          res,
+          400,
+          'Receptionists can only create Walk-in appointments for the current clinic date.'
+        );
+      }
 
       const appointmentValue = localDateTimeValue(
         parsed.mysql
@@ -683,8 +652,7 @@ router.post(
           'The clinic is closed on the selected day.'
         );
       }
-
-      // ========================================
+            // ========================================
       // CHECK CLINIC CLOSURE
       // ========================================
 
@@ -778,24 +746,44 @@ router.post(
       lockAcquired =
         Number(lockRows[0].acquired) === 1;
 
-    if (!lockAcquired) {
-      return res.status(503).json({
-        success: false,
-        message: 'The selected time slot is busy. Please try again.'
-      });
-    }
+      if (!lockAcquired) {
+        return fail(
+          res,
+          503,
+          'This doctor schedule is currently being booked. Please try again.'
+        );
+      }
 
-    // Check for an existing active appointment
-    // Cancelled appointments do not occupy a slot.
-    const [conflicts] = await connection.query(
-      `SELECT appointment_id
-       FROM appointment
-       WHERE doctor_id = ?
-         AND appointment_datetime = ?
-         AND appointment_status <> 'Cancelled'
-       LIMIT 1`,
-      [doctorId, parsedDateTime.mysqlDateTime]
-    );
+      // ========================================
+      // CHECK OVERLAPPING APPOINTMENTS
+      // ========================================
+
+      const [conflicts] = await conn.query(
+        `
+          SELECT a.appointment_id
+          FROM appointment a
+          INNER JOIN appointment_status s
+            ON s.status_name = a.appointment_status
+            AND s.occupies_slot = 1
+          WHERE a.doctor_id = ?
+            AND a.appointment_datetime < DATE_ADD(
+              ?,
+              INTERVAL ? MINUTE
+            )
+            AND DATE_ADD(
+              a.appointment_datetime,
+              INTERVAL ? MINUTE
+            ) > ?
+          LIMIT 1
+        `,
+        [
+          doctorId,
+          parsed.mysql,
+          duration,
+          duration,
+          parsed.mysql
+        ]
+      );
 
       if (conflicts.length) {
         return fail(
@@ -887,37 +875,93 @@ router.post(
 // ============================================
 // UPDATE APPOINTMENT STATUS
 // PATCH /api/appointments/:id/status
-// Update appointment status (Owner only)
-// ==========================================
+// ============================================
 
 router.patch(
   '/:id/status',
   authenticateToken,
   authorizeRoles('owner', 'receptionist'),
   async (req, res) => {
+    const appointmentId = Number(req.params.id);
+
+    const nextStatus = req.body.appointment_status;
+
+    const reasonId =
+      req.body.cancellation_reason_id == null ||
+      req.body.cancellation_reason_id === ''
+        ? null
+        : Number(req.body.cancellation_reason_id);
+
+    if (
+      !Number.isInteger(appointmentId) ||
+      appointmentId < 1
+    ) {
+      return fail(
+        res,
+        400,
+        'Invalid appointment ID.'
+      );
+    }
+
+    if (
+      !['Scheduled', 'Completed', 'Cancelled'].includes(nextStatus)
+    ) {
+      return fail(
+        res,
+        400,
+        'Status must be Scheduled, Completed, or Cancelled.'
+      );
+    }
+
+    if (
+      nextStatus === 'Cancelled' &&
+      (
+        !Number.isInteger(reasonId) ||
+        reasonId < 1
+      )
+    ) {
+      return fail(
+        res,
+        400,
+        'A cancellation reason is required.'
+      );
+    }
+
+    if (
+      nextStatus !== 'Cancelled' &&
+      reasonId !== null
+    ) {
+      return fail(
+        res,
+        400,
+        'Cancellation reason is only allowed for cancelled appointments.'
+      );
+    }
+
+    let conn;
+
     try {
-      const appointmentId = Number(req.params.id);
-      const { appointment_status } = req.body;
+      conn = await db.getConnection();
 
-      // Validate appointment ID
-      if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid appointment ID.'
-        });
-      }
+      await conn.beginTransaction();
 
-      // Validate appointment status
-      if (!ALLOWED_STATUSES.includes(appointment_status)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid appointment status.'
-        });
-      }
+      // ========================================
+      // GET CURRENT APPOINTMENT
+      // ========================================
 
-      // Check if appointment exists
-      const [existing] = await db.query(
-        'SELECT appointment_id FROM appointment WHERE appointment_id = ?',
+      const [currentRows] = await conn.query(
+        `
+          SELECT
+            appointment_id,
+            appointment_status,
+            DATE_FORMAT(
+              appointment_datetime,
+              '%Y-%m-%d %H:%i:%s'
+            ) AS appointment_datetime
+          FROM appointment
+          WHERE appointment_id = ?
+          FOR UPDATE
+        `,
         [appointmentId]
       );
 
@@ -1188,18 +1232,9 @@ router.get(
         data: rows[0],
         message: 'Appointment details retrieved successfully.'
       });
-
     } catch (error) {
-      console.error(
-        'Appointment details retrieval error:',
-        error
-      );
-
-      return fail(
-        res,
-        500,
-        'Unable to retrieve appointment details.'
-      );
+      console.error('Appointment details retrieval error:', error);
+      return fail(res, 500, 'Unable to retrieve appointment details.');
     }
   }
 );
