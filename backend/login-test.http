@@ -1,4 +1,5 @@
-@baseUrl = http://localhost:3000
+
+@baseUrl = https://psm-app-32448.azurewebsites.net
 @token = YOUR_JWT_TOKEN
 
 ### ==========================================
