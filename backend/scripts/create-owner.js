@@ -94,16 +94,67 @@ async function createOwner() {
     }
 
     const fullName = await ask('Owner full name: ');
+    const phoneNumber = await ask('Owner phone number (09XXXXXXXXX): ');
+    const birthdate = await ask('Owner birthdate (YYYY-MM-DD): ');
     const username = await ask('Owner username: ');
 
     if (!fullName || fullName.length > 50) {
       throw new Error('Full name must contain 1-50 characters.');
-    }
+}
 
-    if (!username || username.length > 50) {
-      throw new Error('Username must contain 1-50 characters.');
-    }
+const cleanPhone = phoneNumber.trim();
 
+if (!/^09\d{9}$/.test(cleanPhone)) {
+  throw new Error(
+    'Phone number must be a valid 11-digit Philippine mobile number (09XXXXXXXXX).'
+  );
+}
+
+const cleanBirthdate = birthdate.trim();
+
+if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanBirthdate)) {
+  throw new Error('Birthdate must use YYYY-MM-DD format.');
+}
+
+const parsedDate = new Date(`${cleanBirthdate}T00:00:00.000Z`);
+
+if (
+  Number.isNaN(parsedDate.getTime()) ||
+  parsedDate.toISOString().slice(0, 10) !== cleanBirthdate
+) {
+  throw new Error('Please enter a valid birthdate.');
+}
+
+const manilaDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Manila',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+}).format(new Date());
+
+const [currentYear, currentMonth, currentDay] =
+  manilaDate.split('-').map(Number);
+
+let age = currentYear - parsedDate.getUTCFullYear();
+
+const hasHadBirthday =
+  currentMonth > parsedDate.getUTCMonth() + 1 ||
+  (
+    currentMonth === parsedDate.getUTCMonth() + 1 &&
+    currentDay >= parsedDate.getUTCDate()
+  );
+
+if (!hasHadBirthday) {
+  age--;
+}
+
+if (age < 18) {
+  throw new Error('Owner must be at least 18 years old.');
+}
+
+if (!username || username.length > 50) {
+  throw new Error('Username must contain 1-50 characters.');
+}
     const password = await askPassword('Owner password: ');
     const confirmPassword = await askPassword('Confirm password: ');
 
@@ -111,7 +162,7 @@ async function createOwner() {
       throw new Error('Password must be at least 12 characters.');
     }
 
-    if (password.length > 72) {
+    if (Buffer.byteLength(password, 'utf8') > 72) {
       throw new Error('Password must not exceed 72 bytes.');
     }
 
@@ -123,11 +174,17 @@ async function createOwner() {
 
     await db.execute(
       `INSERT INTO user
-       (full_name, role, username, password_hash)
-       VALUES (?, ?, ?, ?)`,
-      [fullName, 'owner', username, passwordHash]
+      (full_name, phone_number, birthdate, role, username, password_hash)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        fullName,
+        cleanPhone,
+        cleanBirthdate,
+        'owner',
+        username,
+        passwordHash
+      ]
     );
-
     console.log('\nOwner account created successfully!');
     console.log('Role: owner');
     console.log('Username: ' + username);
