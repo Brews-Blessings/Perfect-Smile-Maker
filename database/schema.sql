@@ -251,6 +251,7 @@ CREATE TABLE `patient` (
   `guardian_contact_number` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `retention_until` date DEFAULT NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `previous_is_active` tinyint(1) DEFAULT NULL,
   `is_archived` tinyint(1) NOT NULL DEFAULT '0',
   `archived_at` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
