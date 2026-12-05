@@ -98,6 +98,12 @@ const AuthAPI = {
     return loggedInUser;
   },
 
+  changePassword: (currentPassword, newPassword) =>
+    api('POST', '/auth/change-password', {
+      currentPassword,
+      newPassword
+    }),
+
   logout: () => {
     setAuthToken(null);
   }
@@ -108,7 +114,23 @@ const AuthAPI = {
 const ReceptionistsAPI = {
   list: () => api('GET', '/auth/receptionists'),
 
-  create: body => api('POST', '/auth/receptionists', body)
+  create: body => api('POST', '/auth/receptionists', body),
+
+  update: (userId, body) =>
+    api(
+      'PUT',
+      '/auth/receptionists/' + encodeURIComponent(userId),
+      body
+    ),
+
+  resetPassword: (userId, newPassword) =>
+    api(
+      'POST',
+      '/auth/receptionists/' +
+        encodeURIComponent(userId) +
+        '/reset-password',
+      { newPassword }
+    )
 };
 
 /* ---- Response helpers ---- */
