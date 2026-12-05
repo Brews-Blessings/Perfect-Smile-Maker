@@ -1,6 +1,6 @@
 
 /* Owner-only receptionist account management.
-   Accounts are created, loaded, updated and reset through the backend API. */
+   Accounts are created, loaded, updated, and reset through the backend API. */
 
 let receptionistCache = [];
 
@@ -31,9 +31,9 @@ async function loadReceptionists() {
       username: u.username,
       name: u.fullName,
       role: 'Receptionist',
-      email: u.email,
-      phoneNumber: u.phoneNumber,
-      birthdate: u.birthdate,
+      email: u.email || '',
+      phoneNumber: u.phoneNumber || '',
+      birthdate: u.birthdate || '',
       active: Boolean(u.active) && !u.isArchived,
       createdAt: null
     }));
@@ -54,28 +54,34 @@ function createAccount() {
         <label>Full name *</label>
         <input id="accName" maxlength="50" required>
       </div>
+
       <div class="field">
         <label>Role</label>
         <input value="Receptionist" disabled>
       </div>
+
       <div class="field">
         <label>Username *</label>
         <input id="accUsername" minlength="3" maxlength="50"
           pattern="[A-Za-z0-9._-]+" required>
       </div>
+
       <div class="field">
         <label>Email *</label>
         <input id="accEmail" type="email" required>
       </div>
+
       <div class="field">
         <label>Phone number * (09XXXXXXXXX)</label>
         <input id="accPhone" type="tel" pattern="09[0-9]{9}"
           maxlength="11" placeholder="09123456789" required>
       </div>
+
       <div class="field">
         <label>Birthdate *</label>
         <input id="accBirthdate" type="date" required>
       </div>
+
       <div class="field">
         <label>Temporary password * (at least 12 characters)</label>
         <input id="accPassword" type="password" minlength="12"
@@ -136,9 +142,9 @@ async function saveNewAccount(e) {
       username: created.username,
       name: created.fullName,
       role: 'Receptionist',
-      email: created.email,
-      phoneNumber: created.phoneNumber,
-      birthdate: created.birthdate,
+      email: created.email || '',
+      phoneNumber: created.phoneNumber || '',
+      birthdate: created.birthdate || '',
       active: Boolean(created.active),
       createdAt: null
     });
@@ -159,6 +165,8 @@ async function saveNewAccount(e) {
   }
 }
 
+/* Owner-only editing of receptionist details. */
+
 function manageAccount(userId) {
   const a = receptionistById(userId);
 
@@ -167,21 +175,14 @@ function manageAccount(userId) {
     return;
   }
 
-  const safeUserId = Number(a.userId);
-
-  if (!Number.isSafeInteger(safeUserId) || safeUserId <= 0) {
-    toast('Invalid receptionist account ID.', 'err');
-    return;
-  }
-
   showModal('Manage receptionist account', `
     <form id="editReceptionistForm"
-      onsubmit="saveReceptionistAccount(event, ${safeUserId})">
+      onsubmit="saveReceptionistAccount(event, '${esc(a.userId)}')">
 
       <div class="field">
         <label>Full name *</label>
         <input id="editAccName" maxlength="50"
-          value="${esc(a.name || '')}" required>
+          value="${esc(a.name)}" required>
       </div>
 
       <div class="field">
@@ -193,26 +194,26 @@ function manageAccount(userId) {
         <label>Username *</label>
         <input id="editAccUsername" minlength="3" maxlength="50"
           pattern="[A-Za-z0-9._-]+"
-          value="${esc(a.username || '')}" required>
+          value="${esc(a.username)}" required>
       </div>
 
       <div class="field">
         <label>Email *</label>
         <input id="editAccEmail" type="email"
-          value="${esc(a.email || '')}" required>
+          value="${esc(a.email)}" required>
       </div>
 
       <div class="field">
         <label>Phone number * (09XXXXXXXXX)</label>
         <input id="editAccPhone" type="tel"
           pattern="09[0-9]{9}" maxlength="11"
-          value="${esc(a.phoneNumber || '')}" required>
+          value="${esc(a.phoneNumber)}" required>
       </div>
 
       <div class="field">
         <label>Birthdate *</label>
         <input id="editAccBirthdate" type="date"
-          value="${esc(String(a.birthdate || '').slice(0, 10))}" required>
+          value="${esc(a.birthdate)}" required>
       </div>
 
       <div class="field">
@@ -223,22 +224,20 @@ function manageAccount(userId) {
           Active account
         </label>
       </div>
-
-      <p class="muted-small">
-        Unchecking Active will deactivate this receptionist's account
-        and prevent future logins.
-      </p>
-
     </form>
 
-    <div class="field" style="margin-top:18px">
+    <div class="panel" style="margin-top:16px">
+      <h4 style="margin-top:0">Password</h4>
+      <p class="muted-small">
+        Passwords are never displayed. You can set a new password for this receptionist.
+      </p>
       <button class="btn" type="button"
-        onclick="resetReceptionistPassword(${safeUserId})">
+        onclick="resetReceptionistPassword('${esc(a.userId)}')">
         Reset Password
       </button>
     </div>
   `, `
-    <button class="btn" form="editReceptionistForm">
+    <button class="btn" type="submit" form="editReceptionistForm">
       Save Changes
     </button>
     <button class="btn btn-secondary" type="button"
@@ -273,7 +272,7 @@ async function saveReceptionistAccount(e, userId) {
   }
 
   if (!/^[A-Za-z0-9._-]{3,50}$/.test(username)) {
-    alert('Username must be 3–50 characters and use only letters, numbers, dots, underscores or hyphens.');
+    alert('Username must be 3–50 characters and contain only letters, numbers, dots, underscores, or hyphens.');
     return;
   }
 
@@ -307,12 +306,12 @@ async function saveReceptionistAccount(e, userId) {
     const updated = response.data.receptionist;
 
     Object.assign(a, {
-      userId: updated.userId || a.userId,
+      userId: updated.userId,
       username: updated.username,
       name: updated.fullName,
-      email: updated.email,
-      phoneNumber: updated.phoneNumber,
-      birthdate: updated.birthdate,
+      email: updated.email || '',
+      phoneNumber: updated.phoneNumber || '',
+      birthdate: updated.birthdate || '',
       active: Boolean(updated.active)
     });
 
@@ -332,7 +331,9 @@ async function saveReceptionistAccount(e, userId) {
   }
 }
 
-async function resetReceptionistPassword(userId) {
+/* Owner-only receptionist password reset. */
+
+function resetReceptionistPassword(userId) {
   if (!isOwner()) return;
 
   const a = receptionistById(userId);
@@ -342,43 +343,84 @@ async function resetReceptionistPassword(userId) {
     return;
   }
 
-  const newPassword = prompt(
-    `Enter a new password for ${a.username}.\n\nMinimum: 12 characters.`
-  );
+  showModal('Reset receptionist password', `
+    <p>
+      Set a new password for <b>${esc(a.name)}</b>.
+    </p>
 
-  if (newPassword === null) return;
+    <form id="resetReceptionistPasswordForm"
+      onsubmit="saveReceptionistPassword(event, '${esc(a.userId)}')">
 
-  if (newPassword.length < 12) {
+      <div class="field">
+        <label>New password * (at least 12 characters)</label>
+        <input id="resetAccPassword" type="password"
+          minlength="12" maxlength="72"
+          autocomplete="new-password" required>
+      </div>
+
+      <div class="field">
+        <label>Confirm new password *</label>
+        <input id="resetAccPasswordConfirm" type="password"
+          minlength="12" maxlength="72"
+          autocomplete="new-password" required>
+      </div>
+    </form>
+  `, `
+    <button class="btn" type="submit"
+      form="resetReceptionistPasswordForm">
+      Reset Password
+    </button>
+    <button class="btn btn-secondary" type="button"
+      onclick="closeModal()">
+      Cancel
+    </button>
+  `);
+}
+
+async function saveReceptionistPassword(e, userId) {
+  e.preventDefault();
+
+  if (!isOwner()) return;
+
+  const a = receptionistById(userId);
+
+  if (!a) {
+    toast('Receptionist account was not found.', 'err');
+    return;
+  }
+
+  const password = document.getElementById('resetAccPassword').value;
+  const confirmPassword =
+    document.getElementById('resetAccPasswordConfirm').value;
+
+  if (password.length < 12) {
     alert('Password must be at least 12 characters.');
     return;
   }
 
-  if (new TextEncoder().encode(newPassword).length > 72) {
+  if (new TextEncoder().encode(password).length > 72) {
     alert('Password is too long. Use no more than 72 bytes.');
     return;
   }
 
-  const confirmPassword = prompt('Enter the new password again to confirm.');
-
-  if (confirmPassword === null) return;
-
-  if (newPassword !== confirmPassword) {
+  if (password !== confirmPassword) {
     alert('The passwords do not match.');
     return;
   }
 
-  if (!confirm(`Reset the password for ${a.username}?`)) return;
+  if (!confirm(`Reset the password for ${a.name}?`)) return;
 
   try {
-    await ReceptionistsAPI.resetPassword(userId, newPassword);
+    await ReceptionistsAPI.resetPassword(userId, password);
 
     log(
       'Reset receptionist password',
       a.username,
       '',
-      'Password reset by Owner.'
+      'Receptionist password was reset by the Owner.'
     );
 
+    closeModal();
     toast('Receptionist password reset successfully.', 'ok');
   } catch (error) {
     console.error('Could not reset receptionist password:', error);

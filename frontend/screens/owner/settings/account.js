@@ -73,7 +73,7 @@ function receptionistAccountsPanel() {
                 <td>${u.createdAt ? dateLabel(u.createdAt) : '—'}</td>
                 <td>
                   <button class="text-btn"
-                    onclick="manageAccount('${esc(String(u.userId || ''))}')">
+                    onclick="manageAccount('${esc(u.userId)}')">
                     Manage
                   </button>
                 </td>
