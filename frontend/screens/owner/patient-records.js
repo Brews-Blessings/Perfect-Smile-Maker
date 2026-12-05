@@ -1,3 +1,28 @@
+
 /* Owner › Patient Records (New / Existing Patients) — the Owner can edit patient information. */
-SCREENS.owner.patientRowAction = p => `<button class="text-btn" onclick="editPatient('${p.id}')">Edit</button>`;
-SCREENS.owner.patientFileFooter = id => `<button class="btn" onclick="closeModal();editPatient('${id}')">Edit patient info</button>`;
+
+// Edit button inside the patient table
+SCREENS.owner.patientRowAction = p => {
+  const patientId = p.patient_id ?? p.id;
+
+  return `
+    <button
+      class="text-btn"
+      onclick="editPatient('${patientId}')"
+    >
+      Edit
+    </button>
+  `;
+};
+
+// Edit button inside the patient profile/footer
+SCREENS.owner.patientFileFooter = id => {
+  return `
+    <button
+      class="btn"
+      onclick="closeModal(); editPatient('${id}')"
+    >
+      Edit patient info
+    </button>
+  `;
+};
